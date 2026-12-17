@@ -13,9 +13,9 @@
 <title>Menú de la Casa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
 /* Azul calmo: gris azulado muy claro, un azul suave como único acento; mucho aire, pocos bordes. Outfit para títulos, Manrope para el resto. */
 :root{
@@ -27,6 +27,7 @@
   --display:"Outfit", system-ui, sans-serif;
   --body:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r:14px;
+  --card:var(--surface); --ink:var(--fg); /* tarjetas y textos de estadísticas, calculadoras y planificador */
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#12171D; --surface:#1A2129; --sunk:#222B35; --line:#33404D;
@@ -324,6 +325,13 @@ a.bm{cursor:grab}.stepbtn{margin:6px 0 4px}
 .haveed{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .haveed input{width:110px}
 .rowsed{display:grid;gap:6px}
+.impbox{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--r);padding:10px 12px;display:grid;gap:8px}
+.impbox .improw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.impbox .improw input[type=url]{flex:1;min-width:200px}
+.impbox textarea{width:100%;margin-top:6px}
+.impbox .impfile{display:inline-flex;gap:6px;align-items:center;font-size:.85rem}
+.impbox .impok{color:var(--ok);font-weight:600}
+.impbox .impnote{font-size:.85rem;background:var(--bg);border-radius:8px;padding:6px 8px}
 .rowed{display:grid;grid-template-columns:78px 96px minmax(0,1.3fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
 .rowed.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
 .rowed .lk{font-size:.82rem;color:var(--muted);padding-left:4px}
@@ -553,7 +561,7 @@ select,input,textarea{border-radius:10px}
 .moreopts > summary{cursor:pointer}
 .moregrid{display:grid;gap:12px;margin-top:12px}
 @media (max-width:760px){
-  .backdrop.rv{padding:0;align-items:stretch}
+  .backdrop.rv{padding:0;align-items:flex-start} /* la ficha crece con su contenido: así el fondo blanco llega hasta el final al deslizar */
   .backdrop.rv .modal.rview{border-radius:0;min-height:100%;padding:14px 18px calc(30px + env(safe-area-inset-bottom,0px))}
   .rcols{grid-template-columns:1fr;gap:6px}
   .rtitle{font-size:1.8rem}
@@ -1473,7 +1481,15 @@ function migrateUserRecipes(s){
       if (sol && !s.recipes.some(x => (x.rows || []).some(w => w.p === sol.id))) { s.products = s.products.filter(p => p !== sol); if (s.stock) delete s.stock[sol.id]; }
     }
   }
-  s.migUser = 28;
+  if (s.migUser < 29) { // revisión: huevos del rebozado de las croquetas de papa y ficha de freezer de las papas rústicas
+    const cp = s.recipes.find(x => x.name === "Croquetas de papa y queso");
+    if (cp) for (const x of (cp.rows || [])) if (!x.p && /^para rebozar$/i.test(String(x.name || "").trim())) { x.name = "huevos para rebozar"; x.p = pid("Huevos"); }
+    const pr = s.recipes.find(x => x.name === "Papas rústicas al horno");
+    if (pr && !pr.fz) pr.fz = {can: false, m: null, thaw: "", re: "", note: "La papa al horno congelada pierde lo crocante: mejor hacerlas en el momento."};
+    const wk = s.recipes.find(x => /^Wok con arroz/.test(x.name));
+    if (wk) for (const x of (wk.rows || [])) if (x.q === 80 && /^arroz largo fino \(1 taza ya cocido\)$/i.test(String(x.name || "").trim())) { x.q = 225; x.name = "arroz largo fino, crudo (unos 75 g por persona)"; }
+  }
+  s.migUser = 29;
 }
 function migrateBrands(s){
   if (s.migBrands) return; s.migBrands = 1;
@@ -2936,6 +2952,7 @@ function renderModal(){
   } else {
     body = `<div class="head"><h2>${d.id ? "Editar receta" : "Nueva receta"}</h2><button class="btn small" id="mCancel">Cancelar</button><button class="btn small primary" id="mSave">Guardar</button></div>
       ${modal.error ? `<div class="err">${esc(modal.error)}</div>` : ""}
+      ${!d.id ? impBoxHTML() : ""}
       <div class="grid3"><label class="f">Nombre<input id="fName" value="${esc(d.name)}"></label>
         <label class="f">Categoría<select id="fCat">${allCats().map(c => `<option${c === d.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}<option value="__new"${d.cat === "__new" ? " selected" : ""}>+ Nueva categoría…</option></select>
           ${d.cat === "__new" ? `<input id="fNewCat" placeholder="Nombre, ej.: Tartas" value="${esc(d.newCat || "")}" style="margin-top:6px">` : ""}</label>
@@ -2955,7 +2972,7 @@ function renderModal(){
           return `<div class="rowed"><input id="rq-${k}" type="number" min="0" step="any" value="${x.q === null || x.q === undefined ? "" : esc(x.q)}" aria-label="Cantidad">
             ${p ? `<span class="lk">${esc(p.unit)}</span>` : `<select id="ru-${k}" aria-label="Unidad">${UNIT_CHOICES.map(u => `<option value="${u}"${u === (x.u || "") ? " selected" : ""}>${u || "—"}</option>`).join("")}</select>`}
             <input class="nm" id="rn-${k}" value="${esc(x.name)}" placeholder="ej.: cebolla picada" aria-label="Ingrediente">
-            <select class="pr" id="rp-${k}" data-rp="${k}" aria-label="Producto para comprar"><option value="">— no se compra —</option>${prodOpts(x.p).replace('<option value="">Elegí producto…</option>', "")}</select>
+            <select class="pr" id="rp-${k}" data-rp="${k}" aria-label="Producto para comprar"><option value="">— no se compra —</option>${x.p === "__np" && x.np ? `<option value="__np" selected>➕ Nuevo: ${esc(x.np.name)} (${esc(x.np.shop)})</option>` : ""}${prodOpts(x.p).replace('<option value="">Elegí producto…</option>', "")}</select>
             <button class="x" data-rrm="${k}" aria-label="Quitar fila" title="Quitar">×</button></div>`; }).join("")}
         </div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn small" id="addRow">+ Ingrediente</button><span class="hint">¿Falta un producto? Agregalo en la pestaña Productos.</span></div>
         <div class="hint" style="margin-top:8px">Así se lee:</div><div class="pre">${esc(d.rows.filter(x => x.name || x.p).map(x => "• " + rowText(x, 1)).join("\n")) || "—"}</div>
@@ -2996,6 +3013,7 @@ function renderModal(){
   root.innerHTML = `<div class="backdrop${modal.edit ? "" : " rv"}" id="backdrop"><div class="modal${modal.edit ? "" : " rview"}" role="dialog" aria-modal="true" aria-label="${esc(d.name || "Receta")}">${body}</div></div>`;
 }
 function readDraft(){
+  impRead();
   const d = modal.draft;
   const v = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
   if (v("fName") !== undefined) { d.name = v("fName").trim(); d.cat = v("fCat"); if (v("fNewCat") !== undefined) d.newCat = v("fNewCat"); d.note = v("fNote"); d.prep = v("fPrep");
@@ -3014,6 +3032,105 @@ function readDraft(){
     if (pp !== undefined) x.p = pp || null;
   });
 }
+/* ---------- cargar una receta desde un link, PDF, foto o texto (api/receta en Vercel, con Claude) ---------- */
+const IMP_URL = "api/receta";
+const impOn = () => !!(srv && srv.key && SRV_URL === "api/base");
+const P_PLURAL = {unidad: "unidades", atado: "atados", planta: "plantas", caja: "cajas", lata: "latas", paquete: "paquetes", sobre: "sobres", frasco: "frascos", diente: "dientes", docena: "docenas", botella: "botellas", bolsa: "bolsas"};
+function impBoxHTML(){
+  const m = modal.imp || (modal.imp = {url: "", text: "", file: null});
+  if (!impOn()) return `<div class="impbox"><b>✨ Cargar desde un link, PDF o foto</b><div class="hint">Funciona en la app publicada en Vercel, con la clave de la casa puesta.</div></div>`;
+  const f = m.file;
+  return `<div class="impbox"><div><b>✨ Cargar desde un link, PDF o foto</b> <span class="hint">Instagram, X, YouTube o cualquier página de recetas. Claude la lee y completa el formulario.</span></div>
+    <div class="improw"><input id="impUrl" type="url" inputmode="url" placeholder="Pegá el link acá" value="${esc(m.url)}"${m.busy ? " disabled" : ""}>
+      <label class="btn small" for="impFile">📎 PDF o foto</label><input id="impFile" type="file" accept="application/pdf,image/*" hidden></div>
+    ${f ? `<div class="impfile">${f.type === "application/pdf" ? "📄" : "🖼️"} ${esc(f.name)} <span class="hint">${(f.size / 1048576).toFixed(1).replace(".", ",")} MB</span><button class="x linkbtn" id="impFileX" aria-label="Quitar archivo">quitar</button></div>` : ""}
+    <details${m.text ? " open" : ""}><summary class="hint" style="cursor:pointer">…o pegá el texto de la receta (por ejemplo, el de un posteo)</summary><textarea id="impText" rows="5" placeholder="Pegá acá los ingredientes y los pasos">${esc(m.text)}</textarea></details>
+    <div class="improw"><button class="btn small primary" id="impGo"${m.busy ? " disabled" : ""}>${m.busy ? "Leyendo la receta…" : "Leer receta"}</button>${m.busy ? `<span class="hint">Tarda unos 20 a 40 segundos.</span>` : ""}</div>
+    ${m.error ? `<div class="err">${esc(m.error)}${m.hint ? `<div class="hint" style="margin-top:4px">${esc(m.hint)}</div>` : ""}</div>` : ""}
+    ${m.done ? `<div class="impok">Listo: completé el formulario. Revisalo y tocá Guardar.</div>` : ""}
+    ${m.notes ? `<div class="impnote">📝 ${esc(m.notes)}</div>` : ""}</div>`;
+}
+function impRead(){
+  const m = modal && modal.imp; if (!m) return;
+  const u = document.getElementById("impUrl"), t = document.getElementById("impText");
+  if (u) m.url = u.value.trim(); if (t) m.text = t.value;
+}
+function impShrink(file){ // fotos: achicarlas para que entren en el pedido
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const d = c.toDataURL("image/jpeg", 0.85); res({type: "image/jpeg", data: d.split(",")[1], size: Math.round(d.length * 0.75)}); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("No pude abrir esa foto.")); };
+    img.src = url;
+  });
+}
+async function impPickFile(file){
+  if (!modal || !file) return;
+  impRead(); readDraft(); const m = modal.imp; m.error = ""; m.hint = ""; m.done = false;
+  try {
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      if (file.size > 3.2 * 1048576) { m.error = `El PDF pesa ${(file.size / 1048576).toFixed(1).replace(".", ",")} MB y acá entran hasta 3 MB.`; m.hint = "Si el PDF está en internet, pegá su link (ahí entran hasta 25 MB). Si no, sacale fotos a las páginas de la receta y subilas."; return renderModal(); }
+      const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(new Error("No pude leer el PDF.")); r.readAsDataURL(file); });
+      m.file = {name: file.name, type: "application/pdf", data, size: file.size};
+    } else if (/^image\//.test(file.type)) { const s = await impShrink(file); m.file = {name: file.name, ...s}; }
+    else { m.error = "Ese archivo no lo puedo leer. Subí un PDF o una foto."; }
+  } catch (e) { m.error = e.message || "No pude leer el archivo."; }
+  renderModal();
+}
+function impProduct(np){ // crea (o reusa) el producto que Claude propuso
+  const name = String(np.name || "").trim(); if (!name) return null;
+  const have = state.products.find(p => p.name.toLowerCase() === name.toLowerCase()); if (have) return have.id;
+  const unit = UNITS.includes(np.unit) ? np.unit : "unidad", shop = SHOPS.includes(np.shop) ? np.shop : "Otro";
+  const p = {id: newId("p", state.products), name: name.charAt(0).toUpperCase() + name.slice(1), shop, unit, plural: P_PLURAL[unit] || unit};
+  state.products.push(p); return p.id;
+}
+function impApply(r, source){
+  const d = modal.draft, cats = allCats();
+  const conv = (q, from, to) => q === null || q === undefined || isNaN(Number(q)) ? null : (from === "kg" && to === "g") || (from === "l" && to === "ml") ? Number(q) * 1000 : Number(q);
+  d.name = String(r.name || "").trim() || d.name;
+  d.cat = cats.find(c => c.toLowerCase() === String(r.cat || "").toLowerCase()) || (cats.includes(d.cat) ? d.cat : "Otro");
+  d.serves = Math.max(1, Math.round(Number(r.serves) || 3));
+  d.tTotal = Number(r.tTotal) > 0 ? Math.round(r.tTotal) : null; d.tActive = Number(r.tActive) > 0 ? Math.round(r.tActive) : null; d.tNote = String(r.tNote || "").replace(/^\+\s*/, "");
+  d.prev = {when: ["noche", "horas"].includes(r.prevWhen) ? r.prevWhen : "", text: String(r.prevText || "")};
+  d.rows = (r.rows || []).filter(x => x && (x.name || x.p)).map(x => {
+    const p = x.p ? prodById(x.p) : null, nm = String(x.name || "").trim();
+    if (p) return {q: conv(x.q, x.u, p.unit), u: "", name: nm || p.name.toLowerCase(), p: p.id};
+    if (x.newProduct && x.newProduct.name) {
+      const have = state.products.find(q => q.name.toLowerCase() === String(x.newProduct.name).trim().toLowerCase());
+      if (have) return {q: conv(x.q, x.u, have.unit), u: "", name: nm || have.name.toLowerCase(), p: have.id};
+      const np = {name: String(x.newProduct.name).trim(), shop: x.newProduct.shop, unit: UNITS.includes(x.newProduct.unit) ? x.newProduct.unit : "unidad"};
+      return {q: conv(x.q, x.u, np.unit), u: UNIT_CHOICES.includes(np.unit) && np.unit !== "unidad" ? np.unit : "", name: nm || np.name.toLowerCase(), p: "__np", np};
+    }
+    return {q: x.q === null || x.q === undefined || isNaN(Number(x.q)) ? null : Number(x.q), u: UNIT_CHOICES.includes(x.u) ? x.u : "", name: nm, p: null};
+  });
+  if (!d.rows.length) d.rows = [{q:null, u:"", name:"", p:null}];
+  d.prep = String(r.prep || ""); d.tips = String(r.tips || ""); if (r.note) d.note = String(r.note);
+  if (!["Salsa", "Guarnición"].includes(d.cat)) d.vianda = r.vianda !== false;
+  const fz = r.fz || {};
+  if (fz.can === null && !fz.m && !fz.thaw && !fz.re && !fz.note) delete d.fz;
+  else d.fz = {can: fz.can !== false, m: Number(fz.m) > 0 ? Math.min(12, Math.round(fz.m)) : null, thaw: ["heladera", "directo", "micro"].includes(fz.thaw) ? fz.thaw : "", re: String(fz.re || ""), note: String(fz.note || "")};
+  if (source && source.link) d.link = source.link;
+}
+async function impGo(){
+  impRead(); readDraft();
+  const m = modal.imp;
+  if (!m.url && !m.file && !String(m.text || "").trim()) { m.error = "Pegá un link, subí un PDF o una foto, o pegá el texto de la receta."; m.hint = ""; return renderModal(); }
+  if (m.url && !/^https?:\/\//i.test(m.url)) m.url = "https://" + m.url;
+  m.busy = true; m.error = ""; m.hint = ""; m.done = false; m.notes = ""; renderModal();
+  const body = {url: m.url || undefined, text: m.text || undefined, file: m.file ? {name: m.file.name, type: m.file.type, data: m.file.data} : undefined,
+    cats: allCats(), products: state.products.map(p => ({id: p.id, name: p.name, shop: p.shop, unit: p.unit})), shops: SHOPS, units: UNIT_CHOICES, punits: UNITS};
+  let j = null, status = 0;
+  try { const r = await fetch(IMP_URL, {method: "POST", cache: "no-store", headers: {"Content-Type": "application/json", "X-Menu-Key": srv.key}, body: JSON.stringify(body)}); status = r.status; try { j = await r.json(); } catch (e) {} }
+  catch (e) { j = {ok: false, error: navigator.onLine === false ? "No hay conexión a internet." : "No pude hablar con el servidor."}; }
+  if (!modal || !modal.imp) return; // cerraron la ventana mientras leía
+  m.busy = false;
+  if (status === 413) j = {ok: false, error: "El archivo es demasiado grande para mandarlo.", hint: "Probá con una foto o pegando el texto."};
+  if (!j) j = {ok: false, error: status === 504 ? "Tardó demasiado. Probá de nuevo." : status === 404 ? "Falta publicar la función api/receta en Vercel." : "El servidor respondió con un error (" + status + ")."};
+  if (!j.ok) { m.error = j.error || "No pude leer la receta."; m.hint = j.hint || ""; return renderModal(); }
+  impApply(j.recipe, j.source);
+  m.done = true; m.notes = String(j.recipe.sourceNotes || ""); m.file = null; modal.error = "";
+  renderModal(); toast("Receta cargada: revisala y guardala");
+}
 function saveRecipe(){
   readDraft();
   const d = modal.draft;
@@ -3025,6 +3142,8 @@ function saveRecipe(){
   }
   delete d.newCat;
   if (state.recipes.some(r => r.id !== d.id && r.name.toLowerCase() === d.name.toLowerCase())) { modal.error = "Ya hay una receta con ese nombre."; return renderModal(); }
+  if (d.prev && d.prev.when && !d.prev.text) { modal.error = "Contá qué hay que hacer antes (ej.: poner en remojo)."; return renderModal(); }
+  (d.rows || []).forEach(x => { if (x.p === "__np") x.p = x.np && (x.name || x.np.name) ? impProduct(x.np) : null; delete x.np; });
   d.rows = d.rows.filter(x => x.name || x.p).map(x => ({q: x.q === null || isNaN(x.q) ? null : x.q, u: x.p ? "" : (x.u || ""), name: x.name || (x.p ? prodById(x.p).name.toLowerCase() : ""), p: x.p || null}));
   if (!d.prev || !d.prev.when) d.prev = {when: "", text: d.prev ? d.prev.text : ""};
   else if (!d.prev.text) { modal.error = "Contá qué hay que hacer antes (ej.: poner en remojo)."; return renderModal(); }
@@ -4247,6 +4366,8 @@ document.addEventListener("click", async e => {
   if (t.id === "mEdit") { modal.edit = true; return renderModal(); }
   if (t.id === "mCancel") { if (modal.draft.id) { modal.edit = false; modal.draft = clone(recById(modal.draft.id)); modal.error = ""; return renderModal(); } return closeModal(); }
   if (t.id === "mSave") return saveRecipe();
+  if (t.id === "impGo") return impGo();
+  if (t.id === "impFileX") { impRead(); readDraft(); modal.imp.file = null; return renderModal(); }
   if (t.id === "addRow") { readDraft(); modal.draft.rows.push({q:null, u:"", name:"", p:null}); renderModal(); document.getElementById("rq-" + (modal.draft.rows.length - 1))?.focus(); return; }
   if (t.dataset.rrm !== undefined) { readDraft(); modal.draft.rows.splice(Number(t.dataset.rrm), 1); return renderModal(); }
   if (t.dataset.tagtoggle) { readDraft(); const tg = modal.draft.tags = modal.draft.tags || []; const n = t.dataset.tagtoggle; const i = tg.indexOf(n); if (i >= 0) tg.splice(i, 1); else tg.push(n); return renderModal(); }
@@ -4416,6 +4537,7 @@ document.addEventListener("click", async e => {
   if (t.id === "impNo") { pendingImport = null; closeModal(); return; }
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "impFile") { const f = e.target.files && e.target.files[0]; e.target.value = ""; impPickFile(f); return; }
   if (e.target.dataset && e.target.dataset.suq) { const v = Number(String(e.target.value).replace(",", ".")) * (Number(e.target.dataset.mul) || 1); state.boughtQ = state.boughtQ || {}; if (v > 0) state.boughtQ[e.target.dataset.suq] = v; else delete state.boughtQ[e.target.dataset.suq]; save(); setTimeout(() => { if (superMode) renderSuper(); }, 0); return; }
   if (e.target.id === "prevSunSel") { state.prevSun = e.target.value ? {dinner: e.target.value, dinnerSalsa: null} : null; save(); render(); return; }
   const t = e.target;
