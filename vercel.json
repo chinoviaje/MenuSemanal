@@ -26,6 +26,15 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/presentacion(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ],
   "functions": {

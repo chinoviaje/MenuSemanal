@@ -11,3 +11,7 @@ Organiza el menús semanal para la comida.
 - **Recetas con Claude**: cada casa puede cargar hasta 20 por mes (variable `LIMITE_RECETAS_MES` en Vercel). El administrador no tiene límite.
 
 Archivos: `api/cuenta.js` (usuarios y sesiones), `api/base.js` (la base de cada casa), `api/receta.js` (cargar recetas con Claude), `api/_cuentas.js` (código compartido; no es una función). Todo se guarda en el Upstash Redis del proyecto.
+
+## Página de presentación
+- `presentacion/index.html` es la landing para mostrar la app a quien se quiera suscribir (en Vercel: `/presentacion`). La app sigue en `/` (`index.html`), así no cambian los links ni lo que ya está en la pantalla de inicio.
+- Para completar cuando esté decidido: el precio y el link de Mercado Pago o el alias (están marcados con comentarios `PRECIO`, `MERCADO PAGO` y `TRANSFERENCIA`).
