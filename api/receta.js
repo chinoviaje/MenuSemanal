@@ -1,15 +1,16 @@
 // Menú de la Casa: lee una receta desde un link, un PDF, una foto o un texto pegado, y la arma con Claude.
-// POST /api/receta  (header X-Menu-Key, la misma clave de la casa)
+// POST /api/receta  (header Authorization: Bearer <token de api/cuenta>)
 //   body: {url?, text?, file?: {name, type, data (base64)}, cats, products: [{id,name,shop,unit}], shops, units, punits}
 //   -> {ok: true, recipe: {...}, source: {kind, title, link}}  |  {ok: false, error, hint?}
-// Variables en Vercel: ANTHROPIC_API_KEY (tu clave de la Claude Console) y MENU_CLAVE (la que ya usás).
+// Variables en Vercel: ANTHROPIC_API_KEY (tu clave de la Claude Console).
+// LIMITE_RECETAS_MES (opcional, 20 si no está): cuántas recetas puede cargar cada casa por mes. El administrador no tiene límite.
 const crypto = require("crypto");
 const dns = require("dns").promises;
 const net = require("net");
 const { Anthropic } = require("@anthropic-ai/sdk");
 
 const MODEL = process.env.RECETA_MODEL || "claude-opus-5-5";
-const CLAVE = process.env.MENU_CLAVE || "";
+const C = require("./_cuentas");
 const ALLOW_LOCAL = process.env.RECETA_ALLOW_LOCAL === "1"; // solo para pruebas locales
 const MAX_DL = 25 * 1024 * 1024, MAX_TEXT = 60000;
 const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
@@ -244,14 +245,29 @@ function contextText(body){
 module.exports = async (req, res) => {
   if (req.method === "GET") return send(res, 200, {app: "menu-de-la-casa", receta: true, ok: !!process.env.ANTHROPIC_API_KEY});
   if (req.method !== "POST") return send(res, 405, {ok: false, error: "Método no permitido"});
-  if (!CLAVE) return send(res, 500, {ok: false, error: "Falta la variable MENU_CLAVE en Vercel"});
-  if (!same(req.headers["x-menu-key"] || "", CLAVE)) { await new Promise(r => setTimeout(r, 500)); return send(res, 401, {ok: false, error: "Clave incorrecta"}); }
+  if (!C.ready()) return send(res, 500, {ok: false, error: "Falta conectar la base Redis (Storage → Upstash) y volver a publicar"});
+  let a; try { a = await C.auth(req); } catch (e) { return send(res, 500, {ok: false, error: "No pude usar la base: " + e.message}); }
+  if (!a) { await new Promise(r => setTimeout(r, 500)); return send(res, 401, {ok: false, error: "Tenés que entrar con tu usuario"}); }
   if (!process.env.ANTHROPIC_API_KEY) return send(res, 500, {ok: false, error: "Falta la variable ANTHROPIC_API_KEY en Vercel (tu clave de la Claude Console). Agregala y volvé a publicar."});
   let body = req.body;
   try { if (typeof body === "string") body = JSON.parse(body); } catch (e) { return send(res, 400, {ok: false, error: "Formato inválido"}); }
   body = body || {};
+  // Límite por casa y por mes: se cuenta al empezar, y se devuelve si falla antes de llegar a Claude.
+  const limite = Math.max(0, Number(process.env.LIMITE_RECETAS_MES || 20));
+  const sinLimite = !!(a.user && a.user.admin);
+  const limKey = "cu:lim:" + a.casa + ":" + new Date().toISOString().slice(0, 7);
+  let contado = false;
+  try {
+    const n = Number(await C.redis(["INCR", limKey])); contado = true;
+    if (n === 1) await C.redis(["EXPIRE", limKey, String(40 * 86400)]);
+    if (!sinLimite && n > limite) { await C.redis(["DECR", limKey]); contado = false;
+      return send(res, 429, {ok: false, error: `Ya cargaron ${limite} recetas con Claude este mes en tu casa, que es el límite.`, hint: "Podés cargarla a mano, o pedirle al administrador que suba el límite."}); }
+  } catch (e) { return send(res, 500, {ok: false, error: "No pude usar la base: " + e.message}); }
+  let llegoAClaude = false;
+  const devolver = async () => { if (contado && !llegoAClaude) { contado = false; try { await C.redis(["DECR", limKey]); } catch (e) {} } };
   try {
     const src = await sourceFrom(body);
+    llegoAClaude = true;
     const client = new Anthropic({timeout: 55000, maxRetries: 1});
     const msg = await client.beta.messages.create({
       model: MODEL,
@@ -269,6 +285,7 @@ module.exports = async (req, res) => {
     if (!out.found) throw new Oops("No encontré una receta ahí." + (out.problem ? " " + out.problem : ""), "Si la receta está en una foto o en el video, subí una captura o pegá el texto.");
     return send(res, 200, {ok: true, recipe: out, source: {kind: src.kind, title: src.title, link: src.link}, usage: {in: msg.usage.input_tokens, out: msg.usage.output_tokens, model: msg.model}});
   } catch (e) {
+    await devolver();
     if (e instanceof Oops) return send(res, e.code, {ok: false, error: e.message, hint: e.hint});
     if (e instanceof Anthropic.AuthenticationError) return send(res, 502, {ok: false, error: "La clave de Claude (ANTHROPIC_API_KEY) no es válida. Revisala en Vercel."});
     if (e instanceof Anthropic.PermissionDeniedError) return send(res, 502, {ok: false, error: "Tu cuenta de la Claude Console no tiene permiso para este modelo o no tiene saldo."});

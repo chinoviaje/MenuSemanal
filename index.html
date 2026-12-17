@@ -865,7 +865,7 @@ async function initFileBase(){
   render();
 }
 function baseBar(){
-  if (srv) return `<div class="basebar ok"><div><b>${srv.offline ? "⚠ Sin conexión con el servidor" : "✓ Tu base está en el servidor"}</b><div class="hint">${srv.offline ? "Los cambios quedan en este dispositivo y se suben solos cuando vuelve la conexión." : "Cada cambio se guarda ahí: la ves igual en la compu y en el celular. El servidor guarda además una copia por día."}</div></div><button class="btn small" id="srvSync">Sincronizar ahora</button><button class="btn small" id="srvLogout">Salir en este dispositivo</button></div>`;
+  if (srv) return `<div class="basebar ok"><div><b>${srv.offline ? "⚠ Sin conexión con el servidor" : "✓ Tu base está en el servidor"}</b><div class="hint">${srv.offline ? "Los cambios quedan en este dispositivo y se suben solos cuando vuelve la conexión." : "Cada cambio se guarda ahí: la ves igual en la compu y en el celular. El servidor guarda además una copia por día."}</div></div><button class="btn small" id="srvSync">Sincronizar ahora</button><button class="btn small" id="srvLogout">${CUENTAS() ? "Cerrar sesión" : "Salir en este dispositivo"}</button></div>`;
   if (!LOCAL_MODE) return "";
   if (!FS_OK) return `<div class="basebar"><div><b>Tus datos se guardan en este navegador.</b><div class="hint">Para guardarlos en un archivo propio junto al HTML, abrí la app con Chrome o Edge. Mientras tanto, usá «Exportar base» para tener una copia.</div></div></div>`;
   const n = fileHandle ? esc(fileHandle.name) : "";
@@ -878,16 +878,22 @@ function baseBar(){
 
 /* ---------- base en el servidor (cuando la app está hosteada con api.php al lado) ---------- */
 let SRV_URL = "api.php"; const LS_SRVKEY = "menu-casa-srvkey", LS_SRVREV = "menu-casa-srvrev", LS_SRVDIRTY = "menu-casa-srvdirty";
-let srv = null; // {key, rev, dirty, offline, timer, chain}
+let srv = null; // {key, token, cuenta, rev, dirty, offline, timer, chain}
+/* En Vercel (api/base con api/cuenta) cada persona entra con su usuario y su casa; con api.php sigue la clave única de la casa. */
+let srvCuentas = false;
+const LS_TOKEN = "menu-casa-token", LS_CASA = "menu-casa-casa";
+const CUENTAS = () => SRV_URL === "api/base" && srvCuentas;
+function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
+function srvHeaders(){ return CUENTAS() ? {"Authorization": "Bearer " + (srv && srv.token || "")} : {"X-Menu-Key": srv && srv.key || ""}; }
 async function srvFetch(method, body, q){
-  const r = await fetch(SRV_URL + "?t=" + Date.now() + (q || ""), {method, cache: "no-store", headers: Object.assign({"X-Menu-Key": srv.key}, body ? {"Content-Type": "application/json"} : {}), body: body ? JSON.stringify(body) : undefined});
+  const r = await fetch(SRV_URL + "?t=" + Date.now() + (q || ""), {method, cache: "no-store", headers: Object.assign(srvHeaders(), body ? {"Content-Type": "application/json"} : {}), body: body ? JSON.stringify(body) : undefined});
   let j = null; try { j = await r.json(); } catch (e) {}
   return {status: r.status, j};
 }
 async function srvProbe(){
   if (!LOCAL_MODE || !/^https?:$/.test(location.protocol)) return false;
   for (const u of ["api/base", "api.php"]) { // Vercel (api/base) o PHP (api.php)
-    try { const r = await fetch(u + "?ping=1&t=" + Date.now(), {cache: "no-store"}); if (!r.ok) continue; const j = await r.json(); if (j && j.app === "menu-de-la-casa") { SRV_URL = u; return true; } } catch (e) {}
+    try { const r = await fetch(u + "?ping=1&t=" + Date.now(), {cache: "no-store"}); if (!r.ok) continue; const j = await r.json(); if (j && j.app === "menu-de-la-casa") { SRV_URL = u; srvCuentas = u === "api/base" && !!j.cuentas; return true; } } catch (e) {}
   }
   return false;
 }
@@ -903,6 +909,122 @@ function askKey(msg){
     $("#srvKeySkip").onclick = () => { $("#modalRoot").innerHTML = ""; res(null); };
     setTimeout(() => $("#srvKeyIn")?.focus(), 50);
   });
+}
+async function cuentaFetch(body, token){
+  const r = await fetch("api/cuenta?t=" + Date.now(), {method: body ? "POST" : "GET", cache: "no-store", headers: Object.assign({"Content-Type": "application/json"}, token ? {"Authorization": "Bearer " + token} : {}), body: body ? JSON.stringify(body) : undefined});
+  let j = null; try { j = await r.json(); } catch (e) {}
+  return {status: r.status, j: j || {}};
+}
+function askLogin(o){
+  return new Promise(res => {
+    let mode = o.hay ? "entrar" : "crear";
+    const oldKey = o.claveCasa ? (lsGet(LS_SRVKEY) || "") : "";
+    const draw = msg => {
+      const crear = mode === "crear";
+      const intro = !crear ? "Entrá con tu usuario y tu contraseña. Tus datos se guardan en el servidor, así los ves igual en la compu y en el celular."
+        : !o.hay ? "Es la primera vez: creá tu usuario con la clave de la casa (la que usabas hasta ahora). Vas a quedar como administrador, y tus datos de siempre quedan en tu casa."
+        : "Para crear tu usuario necesitás un código de invitación, que te pasa alguien que ya usa la app" + (o.claveCasa ? ", o la clave de la casa." : ".");
+      $("#modalRoot").innerHTML = `<div class="backdrop"><div class="modal" style="width:min(460px,100%)"><div class="head"><h2>🔑 ${crear ? "Crear tu usuario" : "Entrar a Menú de la Casa"}</h2></div>
+        <p class="hint">${esc(intro)}</p>
+        ${msg ? `<div class="err">${esc(msg)}</div>` : ""}
+        ${crear ? (oldKey ? `<p class="hint">Este dispositivo ya tiene guardada la clave de la casa.</p><input id="lgCode" type="hidden" value="${esc(oldKey)}">`
+          : `<label class="f">${o.hay ? "Código de invitación" + (o.claveCasa ? " o clave de la casa" : "") : "Clave de la casa"}<input id="lgCode" ${o.hay ? 'autocomplete="off" autocapitalize="characters"' : 'type="password" autocomplete="off"'}></label>`) : ""}
+        <label class="f">Usuario<input id="lgUser" autocomplete="username" autocapitalize="none" spellcheck="false"${crear ? ' placeholder="ej.: gonzalo"' : ""}></label>
+        ${crear ? `<label class="f">Tu nombre<input id="lgName" autocomplete="name"></label>` : ""}
+        <label class="f">Contraseña<input id="lgPass" type="password" autocomplete="${crear ? "new-password" : "current-password"}"${crear ? ' placeholder="al menos 6 caracteres"' : ""}></label>
+        <div class="confirm" style="margin-top:10px"><button class="btn primary" id="lgGo">${crear ? "Crear y entrar" : "Entrar"}</button><button class="btn" id="lgSwitch">${crear ? "Ya tengo usuario" : "Tengo un código de invitación"}</button></div>
+        <div class="confirm" style="margin-top:6px"><button class="btn small" id="lgSkip">Usar sin servidor (solo este dispositivo)</button></div></div></div>`;
+      const go = async () => {
+        const v = id => ($("#" + id) ? $("#" + id).value.trim() : "");
+        const body = crear ? {accion: "crear", codigo: v("lgCode"), usuario: v("lgUser"), nombre: v("lgName"), clave: $("#lgPass").value}
+          : {accion: "entrar", usuario: v("lgUser"), clave: $("#lgPass").value};
+        if (!body.usuario || !body.clave || (crear && !body.codigo)) return draw("Completá todos los datos.");
+        $("#lgGo").disabled = true; $("#lgGo").textContent = "Un momento…";
+        let r; try { r = await cuentaFetch(body); } catch (e) { r = {status: 0, j: {error: "No hay conexión con el servidor."}}; }
+        if (r.status === 200 && r.j.token) { $("#modalRoot").innerHTML = ""; return res(r.j); }
+        draw(r.j.error || "No pude entrar (" + r.status + ").");
+      };
+      $("#lgGo").onclick = go;
+      for (const id of ["lgCode", "lgUser", "lgName", "lgPass"]) { const el = $("#" + id); if (el) el.onkeydown = e => { if (e.key === "Enter") go(); }; }
+      $("#lgSwitch").onclick = () => { mode = crear ? "entrar" : "crear"; draw(""); };
+      $("#lgSkip").onclick = () => { $("#modalRoot").innerHTML = ""; res(null); };
+      setTimeout(() => (($("#lgCode") && $("#lgCode").type !== "hidden") ? $("#lgCode") : $("#lgUser"))?.focus(), 50);
+    };
+    draw(o.msg || "");
+  });
+}
+// Si este dispositivo tenía los datos de otra casa, empieza de cero con las recetas de base (no se mezclan casas).
+function srvCasa(id){
+  const prev = lsGet(LS_CASA);
+  if (prev !== id && !(prev === null && id === "principal")) {
+    state = normalize(clone(DEFAULT)); lsSet(LS_KEY, JSON.stringify(state));
+    srv.rev = 0; lsSet(LS_SRVREV, "0"); srvMark(false); render();
+  }
+  lsSet(LS_CASA, id);
+}
+async function srvLogin(msg){
+  for (;;) {
+    let r; try { r = await cuentaFetch(null, srv.token); } catch (e) { r = {status: 0, j: {}}; }
+    if (r.status === 200 && r.j.yo) { srv.cuenta = r.j; srvCasa(r.j.casa.id); return true; }
+    if (r.status !== 200) { // sin conexión: si ya había entrado, sigue con lo de este dispositivo
+      if (srv.token && lsGet(LS_CASA)) { srv.offline = true; return true; }
+      setStatus(r.j.error ? "Servidor: " + r.j.error : "Sin conexión con el servidor"); srv = null; return false;
+    }
+    if (srv.token) { srv.token = ""; lsDel(LS_TOKEN); }
+    const got = await askLogin({hay: r.j.hayUsuarios, claveCasa: r.j.claveCasa, msg});
+    if (!got) { srv = null; setStatus("Guardado en este navegador"); render(); return false; }
+    srv.token = got.token; lsSet(LS_TOKEN, got.token); lsDel(LS_SRVKEY);
+    srv.cuenta = got; srvCasa(got.casa.id);
+    if (got.nueva) toast(got.yo.admin ? "Listo, quedaste como administrador" : "Listo, ya tenés tu usuario");
+    return true;
+  }
+}
+async function srvRelogin(msg){ srv.token = ""; lsDel(LS_TOKEN); return srvLogin(msg); }
+async function cuentaRefresh(){ if (!srv || !CUENTAS() || !srv.token) return; try { const r = await cuentaFetch(null, srv.token); if (r.status === 200 && r.j.yo) srv.cuenta = r.j; } catch (e) {} }
+function askFields(title, hint, fields, okText){
+  return new Promise(res => {
+    $("#modalRoot").innerHTML = `<div class="backdrop"><div class="modal" style="width:min(460px,100%)"><div class="head"><h2>${esc(title)}</h2></div>
+      ${hint ? `<p class="hint">${esc(hint)}</p>` : ""}
+      ${fields.map((f, i) => `<label class="f">${esc(f.label)}<input id="af${i}" type="${f.type || "text"}" value="${esc(f.value || "")}" autocomplete="${f.ac || "off"}"></label>`).join("")}
+      <div class="confirm" style="margin-top:10px"><button class="btn ${okText === "Sacar" ? "danger" : "primary"}" id="afGo">${esc(okText || "Guardar")}</button><button class="btn" id="afNo">Cancelar</button></div></div></div>`;
+    const go = () => { const v = fields.map((f, i) => $("#af" + i).value); $("#modalRoot").innerHTML = ""; res(v); };
+    $("#afGo").onclick = go; $("#afNo").onclick = () => { $("#modalRoot").innerHTML = ""; res(null); };
+    fields.forEach((f, i) => { $("#af" + i).onkeydown = e => { if (e.key === "Enter") go(); }; });
+    setTimeout(() => $("#af0")?.focus() || $("#afGo")?.focus(), 50);
+  });
+}
+let cuentaInv = null, cuentaAdm = null;
+function cuentaSec(){
+  if (!srv || !CUENTAS() || !srv.cuenta) return "";
+  const {yo, casa, recetas} = srv.cuenta;
+  const otros = casa.miembros.filter(m => m.usuario !== yo.usuario);
+  return `<section class="dsec"><h3>Tu cuenta</h3>
+    <p class="hint">Entraste como <b>${esc(yo.nombre)}</b> (usuario ${esc(yo.usuario)})${yo.admin ? ", y sos el administrador" : ""}. Tu casa es <b>${esc(casa.nombre)}</b>: ${otros.length ? "la compartís con " + otros.map(m => esc(m.nombre)).join(", ") + ", y todos ven las mismas recetas, menú y lista" : "por ahora sos el único que la usa"}.</p>
+    <p class="hint">Recetas cargadas con Claude este mes en tu casa: <b>${recetas.usadas}${recetas.limite === null ? "" : " de " + recetas.limite}</b>${recetas.limite === null ? " (vos no tenés límite)" : ""}.</p>
+    ${cuentaInv ? `<div class="basebar ok"><div><b>Código de invitación: <span style="font-family:monospace;user-select:all;letter-spacing:.04em">${esc(cuentaInv.codigo)}</span></b><div class="hint">${cuentaInv.para === "nueva" ? "Con este código, la persona crea su usuario en una casa nueva, con sus propias recetas, menú y lista." : "Con este código, la persona crea su usuario en tu casa y ve lo mismo que vos."} Sirve una sola vez y vence el ${new Date(cuentaInv.vence).toLocaleDateString("es-AR")}. Se lo pasás por privado, y ella abre la app y toca «Tengo un código de invitación».</div></div><button class="btn small" id="invCopy">Copiar</button></div>` : ""}
+    <div class="btnrow"><button class="btn" id="invMine">Invitar a mi casa</button>${yo.admin ? `<button class="btn" id="invNew">Invitar a una casa nueva</button>` : ""}<button class="btn" id="casaRen">Cambiar el nombre de la casa</button><button class="btn" id="passChg">Cambiar mi contraseña</button><button class="btn" id="srvLogout2">Cerrar sesión</button></div>
+    ${yo.admin ? adminSec() : ""}</section>`;
+}
+function adminSec(){
+  if (!cuentaAdm) return `<div class="btnrow" style="margin-top:8px"><button class="btn small" id="admLoad">Ver todas las casas y usuarios</button></div>`;
+  const yo = srv.cuenta.yo.usuario;
+  return `<div class="ptable" style="margin-top:10px"><table><thead><tr><th>Casa</th><th>Usuarios</th><th>Recetas con Claude este mes</th></tr></thead><tbody>
+    ${cuentaAdm.casas.map(c => `<tr><td>${esc(c.nombre)}</td><td>${c.miembros.length ? c.miembros.map(m => `${esc(m.nombre)} <span class="hint">(${esc(m.usuario)})</span>${m.usuario === yo ? "" : ` <button class="btn small" data-sacar="${esc(m.usuario)}">Sacar</button>`}`).join("<br>") : '<span class="hint">sin usuarios</span>'}</td><td>${c.recetasMes} de ${cuentaAdm.limite}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="hint">El límite es por casa y por mes (vos no tenés). Se cambia con la variable LIMITE_RECETAS_MES en Vercel.</p>
+    <p class="hint">${cuentaAdm.claveCasa ? "Hoy cualquiera que tenga la clave de la casa puede crear un usuario en tu casa." : "La clave de la casa ya no sirve para crear usuarios: solo se entra con invitación."}</p>
+    <div class="btnrow"><button class="btn small" id="admClave">${cuentaAdm.claveCasa ? "Que solo se entre con invitación" : "Volver a permitir la clave de la casa"}</button><button class="btn small" id="admLoad">Actualizar</button></div>`;
+}
+async function cuentaClick(t){
+  const call = async body => { let r; try { r = await cuentaFetch(body, srv.token); } catch (e) { r = {status: 0, j: {error: "No hay conexión con el servidor."}}; } if (r.status !== 200) toast(r.j.error || "No se pudo (" + r.status + ")"); return r.status === 200 ? r.j : null; };
+  if (t.id === "invMine" || t.id === "invNew") { const j = await call({accion: "invitar", para: t.id === "invNew" ? "nueva" : "mi-casa"}); if (j) cuentaInv = j; return render(); }
+  if (t.id === "invCopy") { try { await navigator.clipboard.writeText(cuentaInv.codigo); toast("Código copiado"); } catch (e) { toast("Copialo a mano: " + cuentaInv.codigo); } return; }
+  if (t.id === "casaRen") { const v = await askFields("Nombre de la casa", "Lo ven todos los que comparten la casa.", [{label: "Nombre", value: srv.cuenta.casa.nombre}]); if (v && v[0].trim()) { if (await call({accion: "nombre-casa", nombre: v[0].trim()})) { await cuentaRefresh(); if (cuentaAdm) cuentaAdm = await call({accion: "casas"}); toast("Listo"); } } return render(); }
+  if (t.id === "passChg") { const v = await askFields("Cambiar mi contraseña", "", [{label: "Contraseña actual", type: "password", ac: "current-password"}, {label: "Contraseña nueva", type: "password", ac: "new-password"}]); if (v && await call({accion: "contrasena", actual: v[0], nueva: v[1]})) toast("Contraseña cambiada"); return; }
+  if (t.id === "admLoad") { const j = await call({accion: "casas"}); if (j) cuentaAdm = j; return render(); }
+  if (t.id === "admClave") { if (await call({accion: "clave-casa", activa: !cuentaAdm.claveCasa})) cuentaAdm = await call({accion: "casas"}); return render(); }
+  if (t.dataset.sacar) { const u = t.dataset.sacar; const v = await askFields("¿Sacar a " + u + "?", "Ya no va a poder entrar. Los datos de su casa quedan guardados.", [], "Sacar"); if (v && await call({accion: "sacar", usuario: u})) { cuentaAdm = await call({accion: "casas"}); await cuentaRefresh(); toast("Listo"); } return render(); }
+  if (t.id === "srvLogout2") return srvLogout();
 }
 function chooseSrv(serverAt, localAt){
   return new Promise(res => {
@@ -931,6 +1053,7 @@ function srvPush(force){
       if (status === 200) { srv.rev = j.rev; lsSet(LS_SRVREV, String(j.rev)); srv.offline = false; if (state.updatedAt === sentAt) srvMark(false); setStatus("Guardado en el servidor ✓"); return; }
       if (status === 409 && j && j.state) { const pick = await chooseSrv((j.savedAt || 0) * 1000, state.updatedAt);
         if (pick === "server") srvAdopt(j, true); else { srv.rev = j.rev; srvMark(true); await srvPushNow(); } return; }
+      if (status === 401 && CUENTAS()) { if (await srvRelogin("Tenés que entrar de nuevo.")) { if (srv.dirty) srvPush(); else srvPull(); } return; }
       if (status === 401) { const k = await askKey("La clave cambió o no es correcta."); if (k) { srv.key = k; lsSet(LS_SRVKEY, k); srvPush(); } else { srv = null; setStatus("Guardado en este navegador"); } return; }
       throw new Error("http " + status);
     } catch (e) { if (srv) { srv.offline = true; setStatus("Sin conexión: guardado en este dispositivo, se sube cuando vuelva"); } }
@@ -948,15 +1071,18 @@ async function srvPull(){
 }
 async function connectSrv(){
   if (!(await srvProbe())) return false;
-  srv = {key: lsGet(LS_SRVKEY) || "", rev: Number(lsGet(LS_SRVREV)) || 0, dirty: lsGet(LS_SRVDIRTY) === "1", offline: false, timer: null, chain: Promise.resolve()};
+  srv = {key: lsGet(LS_SRVKEY) || "", token: lsGet(LS_TOKEN) || "", cuenta: null, rev: Number(lsGet(LS_SRVREV)) || 0, dirty: lsGet(LS_SRVDIRTY) === "1", offline: false, timer: null, chain: Promise.resolve()};
   setStatus("Conectando con el servidor…");
+  if (CUENTAS() && !(await srvLogin())) return false;
   let msg = "";
   for (;;) {
-    if (!srv.key) { const k = await askKey(msg); if (!k) { srv = null; setStatus("Guardado en este navegador"); return false; } srv.key = k; }
+    if (CUENTAS() && srv.offline) { setStatus("Sin conexión con el servidor: guardando en este dispositivo"); break; }
+    if (!CUENTAS() && !srv.key) { const k = await askKey(msg); if (!k) { srv = null; setStatus("Guardado en este navegador"); return false; } srv.key = k; }
     let r; try { r = await srvFetch("GET"); } catch (e) { r = {status: 0}; }
+    if (r.status === 401 && CUENTAS()) { if (!(await srvRelogin("Tenés que entrar de nuevo."))) return false; continue; }
     if (r.status === 401) { srv.key = ""; try { localStorage.removeItem(LS_SRVKEY); } catch (e) {} msg = "Clave incorrecta. Probá de nuevo."; continue; }
     if (r.status !== 200 || !r.j) { srv.offline = true; setStatus(r.j && r.j.error ? "Servidor: " + r.j.error : "Sin conexión con el servidor: guardando en este dispositivo"); break; }
-    lsSet(LS_SRVKEY, srv.key);
+    if (!CUENTAS()) lsSet(LS_SRVKEY, srv.key);
     const j = r.j;
     if (!j.state) { srvMark(true); await srvPush(true); toast("Tus datos de este dispositivo quedaron guardados en el servidor"); }
     else if (srv.dirty && j.rev === srv.rev) await srvPush();
@@ -971,7 +1097,14 @@ async function connectSrv(){
   render();
   return true;
 }
-function srvLogout(){ try { localStorage.removeItem(LS_SRVKEY); } catch (e) {} srv = null; setStatus("Guardado en este navegador"); render(); toast("Este dispositivo ya no usa el servidor. Recargá la página para volver a entrar."); }
+async function srvLogout(){
+  if (CUENTAS()) { // sube lo pendiente, cierra la sesión y borra de este dispositivo los datos de la casa
+    try { if (srv.dirty) await srvPush(); } catch (e) {}
+    try { await cuentaFetch({accion: "salir"}, srv.token); } catch (e) {}
+    for (const k of [LS_TOKEN, LS_CASA, LS_KEY, LS_SRVREV, LS_SRVDIRTY, LS_SRVKEY]) lsDel(k);
+    srv = null; location.reload(); return;
+  }
+  try { localStorage.removeItem(LS_SRVKEY); } catch (e) {} srv = null; setStatus("Guardado en este navegador"); render(); toast("Este dispositivo ya no usa el servidor. Recargá la página para volver a entrar."); }
 async function connectDb(){
   if (!window.claude || !window.claude.use) { setStatus(lsGet(LS_KEY) ? "Guardado en este navegador" : "Listo"); return; }
   try {
@@ -2870,6 +3003,7 @@ function viewDatos(){
   const nR = state.recipes.length, nS = specials().length, nP = state.products.length;
   const th = applyTheme();
   return `<div class="toolbar"><h2>Tus datos</h2></div>
+  ${cuentaSec()}
   <section class="dsec"><h3>Cómo se ve</h3><p class="hint">Se elige en cada aparato: lo que pongas acá vale para este celu o compu.</p>
     <div class="seg" role="radiogroup" aria-label="Modo de color">${[["claro", "☀️ Claro"], ["oscuro", "🌙 Oscuro"], ["auto", "Como el celu"]].map(([v, l]) => `<button role="radio" data-theme-set="${v}" aria-checked="${th === v}" aria-selected="${th === v}">${l}</button>`).join("")}</div></section>
   <section class="dsec"><h3>Dónde se guarda</h3>
@@ -3034,11 +3168,11 @@ function readDraft(){
 }
 /* ---------- cargar una receta desde un link, PDF, foto o texto (api/receta en Vercel, con Claude) ---------- */
 const IMP_URL = "api/receta";
-const impOn = () => !!(srv && srv.key && SRV_URL === "api/base");
+const impOn = () => !!(srv && (CUENTAS() ? srv.token : srv.key) && SRV_URL === "api/base");
 const P_PLURAL = {unidad: "unidades", atado: "atados", planta: "plantas", caja: "cajas", lata: "latas", paquete: "paquetes", sobre: "sobres", frasco: "frascos", diente: "dientes", docena: "docenas", botella: "botellas", bolsa: "bolsas"};
 function impBoxHTML(){
   const m = modal.imp || (modal.imp = {url: "", text: "", file: null});
-  if (!impOn()) return `<div class="impbox"><b>✨ Cargar desde un link, PDF o foto</b><div class="hint">Funciona en la app publicada en Vercel, con la clave de la casa puesta.</div></div>`;
+  if (!impOn()) return `<div class="impbox"><b>✨ Cargar desde un link, PDF o foto</b><div class="hint">Funciona en la app publicada en Vercel, entrando con tu usuario.</div></div>`;
   const f = m.file;
   return `<div class="impbox"><div><b>✨ Cargar desde un link, PDF o foto</b> <span class="hint">Instagram, X, YouTube o cualquier página de recetas. Claude la lee y completa el formulario.</span></div>
     <div class="improw"><input id="impUrl" type="url" inputmode="url" placeholder="Pegá el link acá" value="${esc(m.url)}"${m.busy ? " disabled" : ""}>
@@ -3120,7 +3254,7 @@ async function impGo(){
   const body = {url: m.url || undefined, text: m.text || undefined, file: m.file ? {name: m.file.name, type: m.file.type, data: m.file.data} : undefined,
     cats: allCats(), products: state.products.map(p => ({id: p.id, name: p.name, shop: p.shop, unit: p.unit})), shops: SHOPS, units: UNIT_CHOICES, punits: UNITS};
   let j = null, status = 0;
-  try { const r = await fetch(IMP_URL, {method: "POST", cache: "no-store", headers: {"Content-Type": "application/json", "X-Menu-Key": srv.key}, body: JSON.stringify(body)}); status = r.status; try { j = await r.json(); } catch (e) {} }
+  try { const r = await fetch(IMP_URL, {method: "POST", cache: "no-store", headers: Object.assign({"Content-Type": "application/json"}, srvHeaders()), body: JSON.stringify(body)}); status = r.status; if (status === 200 && srv && srv.cuenta) srv.cuenta.recetas.usadas++; try { j = await r.json(); } catch (e) {} }
   catch (e) { j = {ok: false, error: navigator.onLine === false ? "No hay conexión a internet." : "No pude hablar con el servidor."}; }
   if (!modal || !modal.imp) return; // cerraron la ventana mientras leía
   m.busy = false;
@@ -4492,6 +4626,7 @@ document.addEventListener("click", async e => {
   }
   if (t.id === "srvSync") { if (srv) { srv.offline = false; await (srv.dirty ? srvPush() : srvPull()); toast(srv && !srv.offline ? "Sincronizado" : "No hay conexión con el servidor"); render(); } return; }
   if (t.id === "srvLogout") { srvLogout(); return; }
+  if (srv && CUENTAS() && (["invMine", "invNew", "invCopy", "casaRen", "passChg", "admLoad", "admClave", "srvLogout2"].includes(t.id) || t.dataset.sacar)) { await cuentaClick(t); return; }
   if (t.id === "exportB") { await exportBase(); return render(); }
   if (t.id === "snooze") { try { localStorage.setItem("menu-casa-snooze", String(Date.now() + 3 * 86400000)); } catch (e) {} return render(); }
   if (t.id === "catsBtn") return openCats();
