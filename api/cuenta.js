@@ -10,7 +10,11 @@
 //   casas                                             -> {casas: [...]}   solo el administrador
 //   sacar       {usuario}                             -> {ok}   solo el administrador
 //   clave-casa  {activa}                              -> {ok}   solo el administrador: si la clave de la casa sirve para crear usuarios
+//   baja        {confirmar: true}                     -> {ok, hasta}   dar de baja la suscripción de la casa (cualquier miembro)
+//   renovar     {email?}                              -> {id, token, initPoint}   suscribirse de nuevo con Mercado Pago
+// Los cobros y las altas pagas están en api/alta.js, api/mp.js y api/_pagos.js.
 const C = require("./_cuentas");
+const P = require("./_pagos");
 const {redis, getJ, setJ, sha, send, wait, normUser, okUser, hashPass, checkPass, newCode, normCode, getUser, getCasa, startSession, auth, anyUser, readBody, PRINCIPAL, CLAVE, INV_DIAS} = C;
 const crypto = require("crypto");
 
@@ -24,7 +28,7 @@ async function info(a){
   for (const u of casa.members || []) { const x = await getUser(u); if (x) members.push({usuario: x.u, nombre: x.name, admin: !!x.admin}); }
   const usadas = Number(await redis(["GET", "cu:lim:" + a.casa + ":" + mes()]) || 0);
   return {yo: {usuario: a.user.u, nombre: a.user.name, admin: !!a.user.admin},
-    casa: {id: casa.id, nombre: casa.name, miembros: members},
+    casa: {id: casa.id, nombre: casa.name, miembros: members, pago: casa.pago ? Object.assign(P.estadoCasa(casa), {precio: P.precio(), alias: P.alias(), baja: casa.pago.baja || null, ref: casa.pago.ref || null}) : null},
     recetas: {usadas, limite: a.user.admin ? null : LIMITE()}};
 }
 
@@ -42,7 +46,7 @@ module.exports = async (req, res) => {
     if (req.method === "GET") {
       const a = await auth(req);
       const base = {hayUsuarios: await anyUser(), claveCasa: (await cfg()).claveCasa && !!CLAVE};
-      if (a && a.user) return send(res, 200, Object.assign(base, await info(a)));
+      if (a && a.user) { await P.revisarSiHaceFalta(a.casa); return send(res, 200, Object.assign(base, await info(a))); }
       return send(res, 200, base);
     }
     if (req.method !== "POST") return send(res, 405, {error: "Método no permitido"});
@@ -117,6 +121,26 @@ module.exports = async (req, res) => {
       return send(res, 200, {codigo: code, vence: Date.now() + INV_DIAS * 86400000, para});
     }
 
+    if (accion === "baja") {
+      if (b.confirmar !== true) return send(res, 400, {error: "Falta confirmar la baja."});
+      const r = await P.darDeBaja(me.casa);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+
+    if (accion === "renovar") { // volver a suscribirse con Mercado Pago (la casa sigue siendo la misma)
+      if (me.casa === PRINCIPAL) return send(res, 400, {error: "Tu casa no paga."});
+      if (!P.mpReady()) return send(res, 503, {error: "El pago con Mercado Pago todavía no está habilitado."});
+      const c = await getCasa(me.casa);
+      if (!c || !c.pago) return send(res, 400, {error: "Tu casa no tiene una suscripción."});
+      if (c.pago.metodo === "mp" && c.pago.mpEstado === "authorized" && !c.pago.baja) return send(res, 409, {error: "Tu suscripción ya está activa."});
+      const email = String(b.email || c.pago.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return send(res, 400, {error: "Revisá el mail."});
+      const url = P.appUrl(req);
+      const {alta, token} = await P.nuevaAlta({email, casaNombre: c.name, metodo: "mp", casa: me.casa});
+      try { const initPoint = await P.suscribir(alta, url); return send(res, 200, {id: alta.id, token, initPoint}); }
+      catch (e) { alta.estado = "descartada"; await P.saveAlta(alta); return send(res, 502, {error: "Mercado Pago no respondió bien. Probá de nuevo en un rato."}); }
+    }
+
     if (accion === "nombre-casa") {
       const n = String(b.nombre || "").trim().slice(0, 40);
       if (!n) return send(res, 400, {error: "Escribí un nombre"});
@@ -133,7 +157,8 @@ module.exports = async (req, res) => {
         const c = await getCasa(id); if (!c) continue;
         const ms = [];
         for (const u of c.members || []) { const x = await getUser(u); if (x) ms.push({usuario: x.u, nombre: x.name, admin: !!x.admin}); }
-        out.push({id, nombre: c.name, miembros: ms, recetasMes: Number(await redis(["GET", "cu:lim:" + id + ":" + mes()]) || 0)});
+        out.push({id, nombre: c.name, miembros: ms, recetasMes: Number(await redis(["GET", "cu:lim:" + id + ":" + mes()]) || 0),
+          pago: c.pago ? Object.assign(P.estadoCasa(c), {pagos: (c.pago.pagos || []).length, baja: c.pago.baja || null, suscripcion: !!c.pago.preapproval}) : null});
       }
       return send(res, 200, {casas: out, limite: LIMITE(), claveCasa: (await cfg()).claveCasa});
     }

@@ -5,6 +5,7 @@
 // PUT  /api/base {state, baseRev}  -> {"rev":N+1} | 409 con la versión actual si otro dispositivo guardó antes
 // Cada casa tiene su propia base. La casa "principal" usa las claves de siempre (menu:base, menu:rev).
 const C = require("./_cuentas");
+const P = require("./_pagos");
 const {redis, send} = C;
 const COPIAS_DIAS = 30;
 
@@ -34,6 +35,9 @@ module.exports = async (req, res) => {
       return send(res, 200, doc || {rev: 0, state: null});
     }
     if (req.method === "PUT" || req.method === "POST") {
+      // Casa paga con el pago vencido (más los días de gracia): se puede ver, pero no guardar cambios.
+      const est = await P.casaActiva(a.casa);
+      if (!est.activa) return send(res, 402, {error: "La suscripción de tu casa venció. Renovala para volver a guardar cambios.", pago: est});
       let body = req.body;
       if (typeof body === "string") body = JSON.parse(body);
       if (!body || typeof body.state !== "object" || body.state === null || Array.isArray(body.state)) return send(res, 400, {error: "Formato inválido"});

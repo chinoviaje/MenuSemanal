@@ -915,10 +915,12 @@ async function cuentaFetch(body, token){
   let j = null; try { j = await r.json(); } catch (e) {}
   return {status: r.status, j: j || {}};
 }
+const URL_CODIGO = (() => { try { return (new URLSearchParams(location.search).get("codigo") || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 20); } catch (e) { return ""; } })();
 function askLogin(o){
   return new Promise(res => {
     let mode = o.hay ? "entrar" : "crear";
-    const oldKey = o.claveCasa ? (lsGet(LS_SRVKEY) || "") : "";
+    if (URL_CODIGO && o.hay) mode = "crear";
+    const oldKey = URL_CODIGO ? "" : o.claveCasa ? (lsGet(LS_SRVKEY) || "") : "";
     const draw = msg => {
       const crear = mode === "crear";
       const intro = !crear ? "Entrá con tu usuario y tu contraseña. Tus datos se guardan en el servidor, así los ves igual en la compu y en el celular."
@@ -928,7 +930,7 @@ function askLogin(o){
         <p class="hint">${esc(intro)}</p>
         ${msg ? `<div class="err">${esc(msg)}</div>` : ""}
         ${crear ? (oldKey ? `<p class="hint">Este dispositivo ya tiene guardada la clave de la casa.</p><input id="lgCode" type="hidden" value="${esc(oldKey)}">`
-          : `<label class="f">${o.hay ? "Código de invitación" + (o.claveCasa ? " o clave de la casa" : "") : "Clave de la casa"}<input id="lgCode" ${o.hay ? 'autocomplete="off" autocapitalize="characters"' : 'type="password" autocomplete="off"'}></label>`) : ""}
+          : `<label class="f">${o.hay ? "Código de invitación" + (o.claveCasa ? " o clave de la casa" : "") : "Clave de la casa"}<input id="lgCode" ${o.hay ? 'autocomplete="off" autocapitalize="characters"' : 'type="password" autocomplete="off"'}${o.hay && URL_CODIGO ? ` value="${esc(URL_CODIGO)}"` : ""}></label>`) : ""}
         <label class="f">Usuario<input id="lgUser" autocomplete="username" autocapitalize="none" spellcheck="false"${crear ? ' placeholder="ej.: gonzalo"' : ""}></label>
         ${crear ? `<label class="f">Tu nombre<input id="lgName" autocomplete="name"></label>` : ""}
         <label class="f">Contraseña<input id="lgPass" type="password" autocomplete="${crear ? "new-password" : "current-password"}"${crear ? ' placeholder="al menos 6 caracteres"' : ""}></label>
@@ -941,14 +943,14 @@ function askLogin(o){
         if (!body.usuario || !body.clave || (crear && !body.codigo)) return draw("Completá todos los datos.");
         $("#lgGo").disabled = true; $("#lgGo").textContent = "Un momento…";
         let r; try { r = await cuentaFetch(body); } catch (e) { r = {status: 0, j: {error: "No hay conexión con el servidor."}}; }
-        if (r.status === 200 && r.j.token) { $("#modalRoot").innerHTML = ""; return res(r.j); }
+        if (r.status === 200 && r.j.token) { $("#modalRoot").innerHTML = ""; if (URL_CODIGO) { try { history.replaceState(null, "", location.pathname); } catch (e) {} } return res(r.j); }
         draw(r.j.error || "No pude entrar (" + r.status + ").");
       };
       $("#lgGo").onclick = go;
       for (const id of ["lgCode", "lgUser", "lgName", "lgPass"]) { const el = $("#" + id); if (el) el.onkeydown = e => { if (e.key === "Enter") go(); }; }
       $("#lgSwitch").onclick = () => { mode = crear ? "entrar" : "crear"; draw(""); };
       $("#lgSkip").onclick = () => { $("#modalRoot").innerHTML = ""; res(null); };
-      setTimeout(() => (($("#lgCode") && $("#lgCode").type !== "hidden") ? $("#lgCode") : $("#lgUser"))?.focus(), 50);
+      setTimeout(() => (($("#lgCode") && $("#lgCode").type !== "hidden" && !$("#lgCode").value) ? $("#lgCode") : $("#lgUser"))?.focus(), 50);
     };
     draw(o.msg || "");
   });
@@ -1000,19 +1002,54 @@ function cuentaSec(){
   const otros = casa.miembros.filter(m => m.usuario !== yo.usuario);
   return `<section class="dsec"><h3>Tu cuenta</h3>
     <p class="hint">Entraste como <b>${esc(yo.nombre)}</b> (usuario ${esc(yo.usuario)})${yo.admin ? ", y sos el administrador" : ""}. Tu casa es <b>${esc(casa.nombre)}</b>: ${otros.length ? "la compartís con " + otros.map(m => esc(m.nombre)).join(", ") + ", y todos ven las mismas recetas, menú y lista" : "por ahora sos el único que la usa"}.</p>
+    ${pagoSec(casa.pago)}
     <p class="hint">Recetas cargadas con Claude este mes en tu casa: <b>${recetas.usadas}${recetas.limite === null ? "" : " de " + recetas.limite}</b>${recetas.limite === null ? " (vos no tenés límite)" : ""}.</p>
     ${cuentaInv ? `<div class="basebar ok"><div><b>Código de invitación: <span style="font-family:monospace;user-select:all;letter-spacing:.04em">${esc(cuentaInv.codigo)}</span></b><div class="hint">${cuentaInv.para === "nueva" ? "Con este código, la persona crea su usuario en una casa nueva, con sus propias recetas, menú y lista." : "Con este código, la persona crea su usuario en tu casa y ve lo mismo que vos."} Sirve una sola vez y vence el ${new Date(cuentaInv.vence).toLocaleDateString("es-AR")}. Se lo pasás por privado, y ella abre la app y toca «Tengo un código de invitación».</div></div><button class="btn small" id="invCopy">Copiar</button></div>` : ""}
     <div class="btnrow"><button class="btn" id="invMine">Invitar a mi casa</button>${yo.admin ? `<button class="btn" id="invNew">Invitar a una casa nueva</button>` : ""}<button class="btn" id="casaRen">Cambiar el nombre de la casa</button><button class="btn" id="passChg">Cambiar mi contraseña</button><button class="btn" id="srvLogout2">Cerrar sesión</button></div>
     ${yo.admin ? adminSec() : ""}</section>`;
 }
+const fdate = ms => new Date(ms).toLocaleDateString("es-AR");
+const pesos = n => "$" + Number(n || 0).toLocaleString("es-AR");
+function pagoTxt(p){
+  if (!p || p.estado === "cortesia") return "sin cargo";
+  const via = p.metodo === "mp" ? "Mercado Pago" : "transferencia";
+  if (p.estado === "al-dia") return `al día hasta el ${fdate(p.hasta)} (${via})`;
+  if (p.estado === "en-gracia") return `venció el ${fdate(p.hasta)}, anda hasta el ${fdate(p.gracia)} (${via})`;
+  return p.hasta ? `vencida desde el ${fdate(p.hasta)} (${via})` : `sin pagos (${via})`;
+}
+function pagoSec(p){
+  if (!p) return "";
+  const activa = p.mpEstado === "authorized" && !p.baja;
+  let txt = `Suscripción de tu casa: <b>${esc(pagoTxt(p))}</b>.`;
+  if (p.metodo === "mp" && activa) txt += " Se renueva sola todos los meses con Mercado Pago.";
+  if (p.baja) txt += ` Diste de baja la suscripción: tu casa anda hasta el ${fdate(p.gracia || p.hasta)}.`;
+  if (p.metodo !== "mp" || p.baja || !activa) txt += ` Para pagar por transferencia: ${pesos(p.precio)} por mes al alias <b>${esc(p.alias)}</b>${p.ref ? `, con la referencia <b>${esc(p.ref)}</b>` : ""}.`;
+  const btns = [];
+  if (p.metodo === "mp" && activa) btns.push(`<button class="btn small" id="subBaja">Dar de baja la suscripción</button>`);
+  if (!activa) btns.push(`<button class="btn small" id="subRenovar">Pagar con Mercado Pago</button>`);
+  return `<div class="basebar ${p.estado === "al-dia" ? "ok" : ""}"><div class="hint">${txt}</div></div>${btns.length ? `<div class="btnrow">${btns.join("")}</div>` : ""}`;
+}
+let cuentaAltas = null, cuentaAltaCod = null;
+function altasSec(){
+  if (!cuentaAltas) return "";
+  const pend = cuentaAltas.altas.filter(a => a.estado === "pendiente");
+  const cod = cuentaAltaCod ? `<div class="basebar ok"><div><b>Código para ${esc(cuentaAltaCod.email)}: <span style="font-family:monospace;user-select:all;letter-spacing:.04em">${esc(cuentaAltaCod.codigo)}</span></b><div class="hint">La casa quedó habilitada por un mes. Si la persona dejó abierta su página de alta, el código ya le aparece ahí. Si no, mandáselo por privado. Vence el ${fdate(cuentaAltaCod.codigoVence)}.</div></div><button class="btn small" id="altaCopy">Copiar</button></div>` : "";
+  return `<h4 style="margin:14px 0 6px">Altas pendientes</h4>${cod}
+    <p class="hint">${cuentaAltas.mp ? (cuentaAltas.prueba ? "Mercado Pago está en modo prueba." : "Mercado Pago está conectado.") : "Mercado Pago no está conectado: solo se puede pagar por transferencia."} Las de Mercado Pago se habilitan solas al pagar. Las transferencias las marcás vos cuando ves la plata con la referencia.</p>
+    ${pend.length ? `<div class="ptable"><table><thead><tr><th>Referencia</th><th>Quién</th><th>Cómo</th><th></th></tr></thead><tbody>
+    ${pend.map(a => `<tr><td><b>${esc(a.ref)}</b><br><span class="hint">${fdate(a.created)}</span></td><td>${esc(a.email)}${a.casaNombre ? `<br><span class="hint">${esc(a.casaNombre)}</span>` : ""}</td><td>${a.metodo === "mp" ? "Mercado Pago" : "Transferencia"}${a.casa ? " (renueva)" : ""}</td><td>${a.casa ? "" : `<button class="btn small" data-altapaga="${esc(a.id)}">Marcar pagado</button> `}<button class="btn small" data-altades="${esc(a.id)}">Descartar</button></td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="hint">No hay altas pendientes.</p>`}`;
+}
 function adminSec(){
   if (!cuentaAdm) return `<div class="btnrow" style="margin-top:8px"><button class="btn small" id="admLoad">Ver todas las casas y usuarios</button></div>`;
   const yo = srv.cuenta.yo.usuario;
-  return `<div class="ptable" style="margin-top:10px"><table><thead><tr><th>Casa</th><th>Usuarios</th><th>Recetas con Claude este mes</th></tr></thead><tbody>
-    ${cuentaAdm.casas.map(c => `<tr><td>${esc(c.nombre)}</td><td>${c.miembros.length ? c.miembros.map(m => `${esc(m.nombre)} <span class="hint">(${esc(m.usuario)})</span>${m.usuario === yo ? "" : ` <button class="btn small" data-sacar="${esc(m.usuario)}">Sacar</button>`}`).join("<br>") : '<span class="hint">sin usuarios</span>'}</td><td>${c.recetasMes} de ${cuentaAdm.limite}</td></tr>`).join("")}
+  return `<div class="ptable" style="margin-top:10px"><table><thead><tr><th>Casa</th><th>Usuarios</th><th>Recetas con Claude este mes</th><th>Pago</th></tr></thead><tbody>
+    ${cuentaAdm.casas.map(c => `<tr><td>${esc(c.nombre)}</td><td>${c.miembros.length ? c.miembros.map(m => `${esc(m.nombre)} <span class="hint">(${esc(m.usuario)})</span>${m.usuario === yo ? "" : ` <button class="btn small" data-sacar="${esc(m.usuario)}">Sacar</button>`}`).join("<br>") : '<span class="hint">sin usuarios</span>'}</td><td>${c.recetasMes} de ${cuentaAdm.limite}</td><td>${esc(pagoTxt(c.pago))}${c.pago && c.pago.baja ? '<br><span class="hint">dio de baja</span>' : ""}${c.id === "principal" ? "" : `<br><button class="btn small" data-summes="${esc(c.id)}">Sumar un mes</button>${c.pago && c.pago.suscripcion ? ` <button class="btn small" data-revisar="${esc(c.id)}">Revisar</button>` : ""}`}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="hint">El límite es por casa y por mes (vos no tenés). Se cambia con la variable LIMITE_RECETAS_MES en Vercel.</p>
     <p class="hint">${cuentaAdm.claveCasa ? "Hoy cualquiera que tenga la clave de la casa puede crear un usuario en tu casa." : "La clave de la casa ya no sirve para crear usuarios: solo se entra con invitación."}</p>
+    <p class="hint">«Sumar un mes» registra un mes pagado por transferencia. «Revisar» vuelve a preguntarle a Mercado Pago.</p>
+    ${altasSec()}
     <div class="btnrow"><button class="btn small" id="admClave">${cuentaAdm.claveCasa ? "Que solo se entre con invitación" : "Volver a permitir la clave de la casa"}</button><button class="btn small" id="admLoad">Actualizar</button></div>`;
 }
 async function cuentaClick(t){
@@ -1021,7 +1058,16 @@ async function cuentaClick(t){
   if (t.id === "invCopy") { try { await navigator.clipboard.writeText(cuentaInv.codigo); toast("Código copiado"); } catch (e) { toast("Copialo a mano: " + cuentaInv.codigo); } return; }
   if (t.id === "casaRen") { const v = await askFields("Nombre de la casa", "Lo ven todos los que comparten la casa.", [{label: "Nombre", value: srv.cuenta.casa.nombre}]); if (v && v[0].trim()) { if (await call({accion: "nombre-casa", nombre: v[0].trim()})) { await cuentaRefresh(); if (cuentaAdm) cuentaAdm = await call({accion: "casas"}); toast("Listo"); } } return render(); }
   if (t.id === "passChg") { const v = await askFields("Cambiar mi contraseña", "", [{label: "Contraseña actual", type: "password", ac: "current-password"}, {label: "Contraseña nueva", type: "password", ac: "new-password"}]); if (v && await call({accion: "contrasena", actual: v[0], nueva: v[1]})) toast("Contraseña cambiada"); return; }
-  if (t.id === "admLoad") { const j = await call({accion: "casas"}); if (j) cuentaAdm = j; return render(); }
+  const callAlta = async body => { let r; try { const x = await fetch("api/alta?t=" + Date.now(), {method: "POST", cache: "no-store", headers: {"Content-Type": "application/json", "Authorization": "Bearer " + srv.token}, body: JSON.stringify(body)}); let j = {}; try { j = await x.json(); } catch (e) {} r = {status: x.status, j}; } catch (e) { r = {status: 0, j: {error: "No hay conexión con el servidor."}}; } if (r.status !== 200) toast(r.j.error || "No se pudo (" + r.status + ")"); return r.status === 200 ? r.j : null; };
+  const recargar = async () => { const j = await call({accion: "casas"}); if (j) cuentaAdm = j; const k = await callAlta({accion: "altas"}); if (k) cuentaAltas = k; };
+  if (t.id === "admLoad") { await recargar(); return render(); }
+  if (t.dataset.altapaga) { const a = cuentaAltas && cuentaAltas.altas.find(x => x.id === t.dataset.altapaga); const v = await askFields("¿Marcar pagada la " + (a ? a.ref : "alta") + "?", "Hacelo solo si ya viste la transferencia con esa referencia. Se crea la casa con un mes pago y te doy el código para la persona.", [], "Marcar pagado"); if (v) { const j = await callAlta({accion: "pagada", id: t.dataset.altapaga}); if (j) { cuentaAltaCod = j; await recargar(); toast("Casa habilitada"); } } return render(); }
+  if (t.dataset.altades) { const v = await askFields("¿Descartar esta alta?", "Si la persona vuelve a su página, le va a decir que se canceló.", [], "Descartar"); if (v && await callAlta({accion: "descartar", id: t.dataset.altades})) await recargar(); return render(); }
+  if (t.id === "altaCopy") { try { await navigator.clipboard.writeText(cuentaAltaCod.codigo); toast("Código copiado"); } catch (e) { toast("Copialo a mano: " + cuentaAltaCod.codigo); } return; }
+  if (t.dataset.summes) { const c = cuentaAdm.casas.find(x => x.id === t.dataset.summes); const v = await askFields("¿Sumar un mes a " + (c ? c.nombre : "esta casa") + "?", "Registra un mes pagado por transferencia (" + pesos(cuentaAltas ? cuentaAltas.precio : 4900) + ").", [], "Sumar un mes"); if (v && await callAlta({accion: "sumar-mes", casa: t.dataset.summes})) { await recargar(); toast("Listo"); } return render(); }
+  if (t.dataset.revisar) { if (await callAlta({accion: "revisar", casa: t.dataset.revisar})) { await recargar(); toast("Revisado con Mercado Pago"); } return render(); }
+  if (t.id === "subBaja") { const p = srv.cuenta.casa.pago; const v = await askFields("¿Dar de baja la suscripción?", "Mercado Pago deja de cobrarte. Tu casa sigue andando hasta el " + fdate(p.hasta) + ", y después podés seguir viendo tus datos pero no guardar cambios.", [], "Dar de baja"); if (v && await call({accion: "baja", confirmar: true})) { await cuentaRefresh(); toast("Listo, ya no se va a cobrar"); } return render(); }
+  if (t.id === "subRenovar") { const p = srv.cuenta.casa.pago; const v = await askFields("Pagar con Mercado Pago", "Se cobra " + pesos(p.precio) + " por mes y se renueva solo. Te llevo a Mercado Pago.", [{label: "Tu mail", value: p.email || "", type: "email", ac: "email"}], "Ir a Mercado Pago"); if (v) { const j = await call({accion: "renovar", email: v[0].trim()}); if (j && j.initPoint) { try { localStorage.setItem("menu-alta", JSON.stringify({id: j.id, token: j.token})); } catch (e) {} location.href = j.initPoint; return; } } return render(); }
   if (t.id === "admClave") { if (await call({accion: "clave-casa", activa: !cuentaAdm.claveCasa})) cuentaAdm = await call({accion: "casas"}); return render(); }
   if (t.dataset.sacar) { const u = t.dataset.sacar; const v = await askFields("¿Sacar a " + u + "?", "Ya no va a poder entrar. Los datos de su casa quedan guardados.", [], "Sacar"); if (v && await call({accion: "sacar", usuario: u})) { cuentaAdm = await call({accion: "casas"}); await cuentaRefresh(); toast("Listo"); } return render(); }
   if (t.id === "srvLogout2") return srvLogout();
@@ -1054,6 +1100,7 @@ function srvPush(force){
       if (status === 409 && j && j.state) { const pick = await chooseSrv((j.savedAt || 0) * 1000, state.updatedAt);
         if (pick === "server") srvAdopt(j, true); else { srv.rev = j.rev; srvMark(true); await srvPushNow(); } return; }
       if (status === 401 && CUENTAS()) { if (await srvRelogin("Tenés que entrar de nuevo.")) { if (srv.dirty) srvPush(); else srvPull(); } return; }
+      if (status === 402) { setStatus("Suscripción vencida: los cambios quedan solo en este dispositivo"); if (!srv.aviso402) { srv.aviso402 = true; toast("La suscripción de tu casa venció. Renovala en Más → Tus datos → Tu cuenta."); } return; }
       if (status === 401) { const k = await askKey("La clave cambió o no es correcta."); if (k) { srv.key = k; lsSet(LS_SRVKEY, k); srvPush(); } else { srv = null; setStatus("Guardado en este navegador"); } return; }
       throw new Error("http " + status);
     } catch (e) { if (srv) { srv.offline = true; setStatus("Sin conexión: guardado en este dispositivo, se sube cuando vuelva"); } }
@@ -4626,7 +4673,7 @@ document.addEventListener("click", async e => {
   }
   if (t.id === "srvSync") { if (srv) { srv.offline = false; await (srv.dirty ? srvPush() : srvPull()); toast(srv && !srv.offline ? "Sincronizado" : "No hay conexión con el servidor"); render(); } return; }
   if (t.id === "srvLogout") { srvLogout(); return; }
-  if (srv && CUENTAS() && (["invMine", "invNew", "invCopy", "casaRen", "passChg", "admLoad", "admClave", "srvLogout2"].includes(t.id) || t.dataset.sacar)) { await cuentaClick(t); return; }
+  if (srv && CUENTAS() && (["invMine", "invNew", "invCopy", "casaRen", "passChg", "admLoad", "admClave", "srvLogout2", "altaCopy", "subBaja", "subRenovar"].includes(t.id) || t.dataset.sacar || t.dataset.altapaga || t.dataset.altades || t.dataset.summes || t.dataset.revisar)) { await cuentaClick(t); return; }
   if (t.id === "exportB") { await exportBase(); return render(); }
   if (t.id === "snooze") { try { localStorage.setItem("menu-casa-snooze", String(Date.now() + 3 * 86400000)); } catch (e) {} return render(); }
   if (t.id === "catsBtn") return openCats();

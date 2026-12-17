@@ -35,11 +35,26 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/alta(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ],
   "functions": {
     "api/receta.js": {
       "maxDuration": 60
+    },
+    "api/mp.js": {
+      "maxDuration": 30
+    },
+    "api/alta.js": {
+      "maxDuration": 30
     }
   }
 }

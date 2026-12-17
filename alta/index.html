@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suscribirme · Menú de la Casa</title>
+<meta name="theme-color" content="#3D6E9E">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#F2F5F8; --surface:#FFFFFF; --sunk:#E8EEF3; --line:#DEE5EC;
+  --fg:#1F2933; --muted:#62707E; --accent:#3D6E9E; --accent-fg:#FFFFFF; --accent-soft:#E3EDF7;
+  --gua:#E9F3EC; --gua-fg:#2F6B45; --amber-soft:#FBF1DC; --amber:#8A5A12; --danger:#B3261E;
+  --display:"Outfit", system-ui, sans-serif; --body:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#12171D; --surface:#1A2129; --sunk:#222B35; --line:#33404D;
+  --fg:#E6ECF2; --muted:#9AA7B4; --accent:#8DB8E3; --accent-fg:#0F1820; --accent-soft:#1E2C3A;
+  --gua:#1C2B22; --gua-fg:#9ED3B1; --amber-soft:#2A2214; --amber:#E8C88E; --danger:#F2B8B5; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+h1,h2{font-family:var(--display);font-weight:600;line-height:1.15;margin:0}
+h1{font-size:clamp(1.7rem,5vw,2.3rem)}
+p{margin:0}
+.muted{color:var(--muted)}
+header{border-bottom:1px solid var(--line)}
+header .in{max-width:560px;margin:0 auto;padding:0 20px;height:58px;display:flex;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:600;font-size:1.1rem;color:var(--fg);text-decoration:none}
+.brand img{width:30px;height:30px}
+main{max-width:560px;margin:0 auto;padding:28px 20px 60px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px 22px;margin-top:20px}
+.card > * + *{margin-top:14px}
+label{display:block;font-weight:600}
+label span{display:block;font-weight:500;color:var(--muted);font-size:.9rem}
+input{width:100%;margin-top:6px;font:inherit;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg)}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;border-radius:999px;padding:13px 22px;font:inherit;font-weight:700;text-decoration:none;border:1.5px solid transparent;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-fg)}
+.btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn[disabled]{opacity:.6;cursor:default}
+.price{font-family:var(--display);font-size:2.2rem;font-weight:700;line-height:1}
+.price small{font-size:1rem;font-weight:500;color:var(--muted)}
+.big{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.5rem;letter-spacing:.06em;background:var(--accent-soft);color:var(--accent);padding:10px 16px;border-radius:12px;display:inline-block;user-select:all;word-break:break-all}
+.ok{background:var(--gua);color:var(--gua-fg);border-radius:14px;padding:14px 16px;font-weight:600}
+.warn{background:var(--amber-soft);color:var(--amber);border-radius:14px;padding:14px 16px}
+.err{color:var(--danger);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .btn{flex:1 1 200px}
+.small{font-size:.9rem}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="in"><a class="brand" href="/presentacion/"><img src="/favicon.svg" alt=""> Menú de la Casa</a></div></header>
+<main>
+  <!-- 1. Formulario -->
+  <section id="vForm" class="hide">
+    <h1>Suscribí tu casa</h1>
+    <p class="muted" style="margin-top:10px">Una suscripción por casa: entran todos los que viven en ella. Cuando se confirma el pago, te damos un código para crear tu usuario.</p>
+    <div class="card">
+      <p class="price"><span id="fPrecio">$4.900</span> <small>por mes</small></p>
+      <label>Tu mail<span>Lo usamos para el pago y para avisarte de tu suscripción.</span><input id="fEmail" type="email" autocomplete="email" inputmode="email" placeholder="tu@mail.com"></label>
+      <label>Nombre de tu casa <span>Opcional. Lo podés cambiar después.</span><input id="fCasa" maxlength="40" placeholder="ej.: Casa de los García"></label>
+      <p id="fErr" class="err hide"></p>
+      <button class="btn primary" id="fMP">Pagar con Mercado Pago</button>
+      <p id="fMPno" class="muted small hide">El pago con Mercado Pago todavía no está habilitado. Podés pagar por transferencia.</p>
+      <p id="fMPsi" class="muted small">Se renueva solo todos los meses. Lo das de baja cuando quieras desde la app o desde Mercado Pago.</p>
+      <button class="btn ghost" id="fTR">Pagar por transferencia</button>
+      <p id="fTest" class="warn small hide">Modo prueba: Mercado Pago no cobra de verdad, y el mail tiene que ser el de un usuario de prueba comprador.</p>
+    </div>
+    <p class="muted small" style="margin-top:16px">¿Ya tenés usuario? <a href="/">Entrá a la app</a>.</p>
+  </section>
+
+  <!-- 2. Esperando a Mercado Pago -->
+  <section id="vMP" class="hide">
+    <h1>Esperando la confirmación</h1>
+    <div class="card">
+      <p><span class="spin"></span><span id="mpMsg">Estamos esperando que Mercado Pago confirme el pago. Suele tardar unos segundos.</span></p>
+      <p class="muted small">Si cerraste Mercado Pago antes de terminar, podés volver a abrirlo.</p>
+      <a class="btn ghost" id="mpVolver" href="#">Volver a Mercado Pago</a>
+      <button class="btn ghost" data-new>Empezar de nuevo</button>
+    </div>
+  </section>
+
+  <!-- 3. Transferencia -->
+  <section id="vTR" class="hide">
+    <h1>Pagá por transferencia</h1>
+    <div class="card">
+      <p>Transferí <b id="trMonto">$4.900</b> desde tu banco o Mercado Pago a este alias:</p>
+      <p><span class="big" id="trAlias">chinoviajemp</span></p>
+      <p>En el concepto o la descripción poné esta referencia, así sabemos que es tuya:</p>
+      <p><span class="big" id="trRef">MC-…</span></p>
+      <p class="muted">Cuando confirmemos la transferencia, en esta misma página aparece el código para crear tu usuario. Puede tardar unas horas.</p>
+      <p class="muted small">Para volver más tarde, guardá este link (es solo tuyo, no lo compartas): <a id="trLink" href="#">tu pedido de alta</a>.</p>
+      <p class="muted small"><span class="spin"></span>Esta página se fija sola cada tanto.</p>
+      <button class="btn ghost" data-new>Empezar de nuevo</button>
+    </div>
+  </section>
+
+  <!-- 4. Lista -->
+  <section id="vOK" class="hide">
+    <h1>¡Listo, tu casa está habilitada!</h1>
+    <div class="card" id="okCode">
+      <p class="ok">El pago está confirmado.</p>
+      <p>Este es tu código para crear tu usuario. Sirve una sola vez y vence el <b id="okVence"></b>.</p>
+      <p><span class="big" id="okCodigo"></span></p>
+      <a class="btn primary" id="okGo" href="/">Crear mi usuario</a>
+      <p class="muted small">En la app tocá «Tengo un código de invitación» si no aparece cargado. Después, desde la app, invitás a los demás de tu casa.</p>
+    </div>
+    <div class="card hide" id="okUsado">
+      <p class="ok">Tu casa ya tiene su usuario creado.</p>
+      <a class="btn primary" href="/">Entrar a la app</a>
+    </div>
+  </section>
+
+  <!-- 5. No encontrado -->
+  <section id="vNo" class="hide">
+    <h1>No encuentro tu pedido</h1>
+    <div class="card">
+      <p id="noMsg" class="muted">Abrí este link en el mismo celular o compu donde empezaste, o usá el link que guardaste.</p>
+      <button class="btn ghost" data-new>Empezar de nuevo</button>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const LS = "menu-alta";
+  const money = n => "$" + Number(n || 0).toLocaleString("es-AR");
+  const show = v => { for (const s of ["vForm", "vMP", "vTR", "vOK", "vNo"]) $(s).classList.toggle("hide", s !== v); };
+  const saved = () => { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } };
+  const keep = x => { try { localStorage.setItem(LS, JSON.stringify(x)); } catch (e) {} };
+  async function api(body){
+    const r = await fetch("/api/alta", {method: body ? "POST" : "GET", headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined, cache: "no-store"});
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    return {status: r.status, j};
+  }
+
+  // ¿Viene de vuelta de Mercado Pago, o con su link guardado?
+  const qs = new URLSearchParams(location.search), hs = new URLSearchParams(location.hash.slice(1));
+  let cur = saved();
+  const qid = qs.get("alta");
+  if (qid && hs.get("t")) { cur = {id: qid, token: hs.get("t")}; keep(cur); }
+  else if (qid && (!cur || cur.id !== qid)) cur = {id: qid, token: null};
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+
+  let timer = null, tries = 0;
+  async function poll(){
+    clearTimeout(timer);
+    if (!cur || !cur.token) { $("noMsg").textContent = cur ? "Abrí este link en el mismo celular o compu donde empezaste a pagar, o usá el link que guardaste." : "Empezá tu suscripción desde el principio."; return show("vNo"); }
+    let r; try { r = await api({accion: "estado", id: cur.id, token: cur.token}); } catch (e) { r = {status: 0, j: {}}; }
+    if (r.status === 404) { $("noMsg").textContent = "Ese pedido no existe o venció."; return show("vNo"); }
+    if (r.status !== 200) { timer = setTimeout(poll, 8000); return; }
+    const a = r.j;
+    if (a.estado === "activa") {
+      show("vOK");
+      $("okCode").classList.toggle("hide", !!a.usado); $("okUsado").classList.toggle("hide", !a.usado);
+      if (a.usado) { try { localStorage.removeItem(LS); } catch (e) {} }
+      if (!a.usado) {
+        $("okCodigo").textContent = a.codigo;
+        $("okVence").textContent = new Date(a.codigoVence).toLocaleDateString("es-AR");
+        $("okGo").href = "/?codigo=" + encodeURIComponent(a.codigo);
+      }
+      return;
+    }
+    if (a.estado === "descartada") { $("noMsg").textContent = "Ese pedido se canceló. Podés empezar de nuevo."; return show("vNo"); }
+    if (a.metodo === "transferencia") {
+      show("vTR");
+      $("trMonto").textContent = money(a.monto); $("trAlias").textContent = a.alias; $("trRef").textContent = a.ref;
+      $("trLink").href = location.origin + "/alta/?alta=" + encodeURIComponent(cur.id) + "#t=" + encodeURIComponent(cur.token);
+      timer = setTimeout(poll, 30000); return;
+    }
+    show("vMP");
+    if (a.initPoint) $("mpVolver").href = a.initPoint; else $("mpVolver").classList.add("hide");
+    tries++;
+    if (tries > 24) $("mpMsg").textContent = "Todavía no llegó la confirmación. Si ya pagaste, esperá unos minutos y recargá esta página. Si no, volvé a Mercado Pago.";
+    timer = setTimeout(poll, tries > 24 ? 30000 : 5000);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cur && cur.token && (!$("vMP").classList.contains("hide") || !$("vTR").classList.contains("hide"))) poll(); });
+
+  async function start(metodo){
+    const email = $("fEmail").value.trim(), casa = $("fCasa").value.trim();
+    const err = m => { $("fErr").textContent = m; $("fErr").classList.toggle("hide", !m); };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err("Revisá el mail.");
+    err("");
+    const btn = metodo === "mp" ? $("fMP") : $("fTR"); const txt = btn.textContent;
+    $("fMP").disabled = $("fTR").disabled = true; btn.textContent = "Un momento…";
+    let r; try { r = await api({accion: "iniciar", email, casa, metodo}); } catch (e) { r = {status: 0, j: {error: "No hay conexión. Probá de nuevo."}}; }
+    $("fMP").disabled = $("fTR").disabled = false; btn.textContent = txt;
+    if (r.status !== 200) { if (r.j.sinMP) { $("fMP").classList.add("hide"); $("fMPno").classList.remove("hide"); $("fMPsi").classList.add("hide"); } return err(r.j.error || "No se pudo (" + r.status + ")."); }
+    cur = {id: r.j.id, token: r.j.token}; keep(cur);
+    history.replaceState(null, "", "/alta/?alta=" + encodeURIComponent(cur.id));
+    if (metodo === "mp") { location.href = r.j.initPoint; return; }
+    poll();
+  }
+  $("fMP").onclick = () => start("mp");
+  $("fTR").onclick = () => start("transferencia");
+  for (const b of document.querySelectorAll("[data-new]")) b.onclick = () => { clearTimeout(timer); try { localStorage.removeItem(LS); } catch (e) {} cur = null; tries = 0; history.replaceState(null, "", "/alta/"); form(); };
+
+  async function form(){
+    show("vForm");
+    try {
+      const {j} = await api();
+      if (j.precio) $("fPrecio").textContent = money(j.precio);
+      if (j.mp === false) { $("fMP").classList.add("hide"); $("fMPno").classList.remove("hide"); $("fMPsi").classList.add("hide"); }
+      if (j.prueba) $("fTest").classList.remove("hide");
+    } catch (e) {}
+  }
+  if (qid || (cur && cur.token)) poll(); else form();
+})();
+</script>
+</body>
+</html>

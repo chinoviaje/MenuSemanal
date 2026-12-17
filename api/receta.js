@@ -11,6 +11,7 @@ const { Anthropic } = require("@anthropic-ai/sdk");
 
 const MODEL = process.env.RECETA_MODEL || "claude-opus-5-5";
 const C = require("./_cuentas");
+const P = require("./_pagos");
 const ALLOW_LOCAL = process.env.RECETA_ALLOW_LOCAL === "1"; // solo para pruebas locales
 const MAX_DL = 25 * 1024 * 1024, MAX_TEXT = 60000;
 const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
@@ -248,6 +249,8 @@ module.exports = async (req, res) => {
   if (!C.ready()) return send(res, 500, {ok: false, error: "Falta conectar la base Redis (Storage → Upstash) y volver a publicar"});
   let a; try { a = await C.auth(req); } catch (e) { return send(res, 500, {ok: false, error: "No pude usar la base: " + e.message}); }
   if (!a) { await new Promise(r => setTimeout(r, 500)); return send(res, 401, {ok: false, error: "Tenés que entrar con tu usuario"}); }
+  try { const est = await P.casaActiva(a.casa); if (!est.activa) return send(res, 402, {ok: false, error: "La suscripción de tu casa venció.", hint: "Renovala para volver a cargar recetas con Claude."}); }
+  catch (e) { return send(res, 500, {ok: false, error: "No pude usar la base: " + e.message}); }
   if (!process.env.ANTHROPIC_API_KEY) return send(res, 500, {ok: false, error: "Falta la variable ANTHROPIC_API_KEY en Vercel (tu clave de la Claude Console). Agregala y volvé a publicar."});
   let body = req.body;
   try { if (typeof body === "string") body = JSON.parse(body); } catch (e) { return send(res, 400, {ok: false, error: "Formato inválido"}); }
