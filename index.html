@@ -3069,8 +3069,8 @@ function viewCalcs(){
 function viewRecetas(){
   const lm = lastMade(), list = recList(), nf = recFilterN();
   const icons = r => [r.fav ? `<span class="star-on" title="Favorita">★</span>` : "", r.special ? `<span title="Especial">🎉</span>` : "", isMP(r) ? `<span title="Meal prep">🥫</span>` : "", fzOf(r.id) && !isMP(r) ? `<span title="Hay en el freezer">🧊</span>` : "", ""].filter(Boolean).slice(0, 2).join("");
-  const row = r => `<div class="rrow" role="button" tabindex="0" data-open="${r.id}"><div class="rt"><b>${esc(r.name)}</b><small>${esc([isMP(r) ? "Meal prep · rinde " + mpYield(r) : r.cat, r.tTotal ? fmtMin(r.tTotal) : ""].filter(Boolean).join(" · "))}${recFilter.long && lm[r.id] ? ` · ↻ ${agoText(daysAgo(lm[r.id].date))}` : ""}</small></div><div class="rmk">${icons(r)}</div></div>`;
   const grouped = !recFilter.q.trim() && recFilter.cat === "Todas" && !nf;
+  const row = r => `<div class="rrow" role="button" tabindex="0" data-open="${r.id}"><div class="rt"><b>${esc(r.name)}</b><small>${esc([isMP(r) ? (grouped ? "" : "Meal prep · ") + "rinde " + mpYield(r) : grouped && !r.fav ? "" : r.cat, r.tTotal ? fmtMin(r.tTotal) : ""].filter(Boolean).join(" · "))}${recFilter.long && lm[r.id] ? ` · ↻ ${agoText(daysAgo(lm[r.id].date))}` : ""}</small></div><div class="rmk">${icons(r)}</div></div>`;
   let body = list.map(row).join("") || `<p class="hint">No hay recetas con esos filtros.</p>`;
   if (grouped && list.length) {
     const favs = list.filter(r => r.fav), often = list.filter(r => !r.fav && lm[r.id]).sort((a, b) => lm[b.id].count - lm[a.id].count || a.name.localeCompare(b.name, "es")).slice(0, 8);
@@ -4107,7 +4107,7 @@ async function exportPDF(){
       {name: "Revisar en casa", items: state.pantry.map(p => [p.name, ""]), plain:true}]);
   }
   if (ids.length) pdfRecipes(k, ids, state.comensales, mode === "semana" ? "Recetas de la semana" : mode === "favoritos" ? "Mis recetas favoritas" : "Recetario", {index: mode !== "semana", used: whenUsed});
-  const fname = (!pdfOpts.menu && !pdfOpts.compras && mode === "favoritos") ? "mis_recetas_favoritas.pdf" : (!pdfOpts.menu && !pdfOpts.compras && mode === "todas") ? "recetario.pdf" : "menu_semanal.pdf";
+  const fname = (!pdfOpts.menu && pdfOpts.compras && !ids.length) ? "lista_de_compras.pdf" : (!pdfOpts.menu && !pdfOpts.compras && mode === "favoritos") ? "mis_recetas_favoritas.pdf" : (!pdfOpts.menu && !pdfOpts.compras && mode === "todas") ? "recetario.pdf" : "menu_semanal.pdf";
   await pdfFinish(k, fname);
 }
 async function exportSpecialPDF(r){
