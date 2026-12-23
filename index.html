@@ -2619,9 +2619,9 @@ function mpWeekBox(){
       ${isMP(r) ? `<span class="mpt"><button class="iconbtn" data-mptan="${id}:-1" aria-label="Una tanda menos">−</button><b>${t}</b><button class="iconbtn" data-mptan="${id}:1" aria-label="Una tanda más">+</button><span class="hint">${t === 1 ? "tanda" : "tandas"} · rinde ${esc(mpYield(r, t))}</span></span>
         ${done ? `<span class="hint">✓ hecho, ya está en el stock</span>` : `<button class="btn small" data-mpdone="${id}" title="La hiciste: suma ${esc(mpYield(r, t))} al stock">✓ Listo</button>`}` : ""}
       <button class="x" data-prepdel="${j}" aria-label="Quitar ${esc(r.name)}" title="Quitar">×</button></li>`; };
-  return `<section class="prepbox mpbox"><div class="toolbar" style="margin:0"><div style="margin-right:auto"><h2>🥫 Meal prep de la semana</h2>
+  return `<section class="prepbox mpbox"><div class="toolbar" style="margin:0"><div style="margin-right:auto"><h2 class="stitle">🥫 Meal prep de la semana</h2>
       ${preps.length ? "" : `<div class="hint">Caldos, salsas o cubitos para hacer en tanda y guardar. Suman a la compra.</div>`}</div>
-      <button class="btn small" data-tab="despensa">Ver stock</button></div>
+</div>
     ${lows.length ? `<div class="mplow"><span class="hint">Se está terminando:</span>${lows.map(r => `<button class="chip" data-mpweek="${r.id}">+ ${esc(r.name)} <span class="hint">(${fzOf(r.id) ? "quedan " + nfmt(fzOf(r.id)) + " " + esc(r.mp.u) : "sin stock"})</span></button>`).join("")}</div>` : ""}
     <ul class="preplist mplist">${preps.length ? preps.map(li).join("") : `<span class="hint">Nada por ahora.</span>`}</ul>
     <select class="salsa prepadd" id="prepAdd" aria-label="Agregar meal prep">${prepOptions()}</select></section>`;
@@ -2636,13 +2636,12 @@ function viewMP(){
     return `<div class="dprow"><div class="dpn"><button class="dpname" data-open="${r.id}">${esc(r.name)}</button><small${/⚠/.test(sub) ? ' class="warn"' : ""}>${esc(sub)}</small></div>
       <div class="mpq"><button class="iconbtn sm" data-mpst="${r.id}:-1" aria-label="Usé uno de ${esc(r.name)}">−</button><b>${nfmt(n)}</b><button class="iconbtn sm" data-mpst="${r.id}:1" aria-label="Agregar uno de ${esc(r.name)}">+</button><span class="hint">${esc(r.mp.u)}</span></div>
       ${inW ? `<span class="hint dpw">✓ en la semana</span>` : `<button class="btn small dpw" data-mpweek="${r.id}">+ Semana</button>`}</div>`; };
-  let h = `<section class="dpsec"><h2 class="stitle">🥫 Meal prep</h2>`;
+  let h = `<section class="dpsec"><h2 class="stitle">🥫 Meal prep guardado</h2>`;
   if (low.length) h += `<h3 class="dsub warn">Se está terminando</h3>` + low.map(row).join("");
   if (have.length) h += `<h3 class="dsub">Lo que tenés</h3>` + have.map(row).join("");
-  if (!low.length && !have.length) { const pl = state.preps.map(recById).filter(r => r && isMP(r));
-    h += `<p class="hint dintro">No tenés salsas ni caldos guardados.${pl.length ? ` Esta semana planeaste: ${esc(pl.map(r => r.name.charAt(0).toLowerCase() + r.name.slice(1)).join(", "))}.` : ""} Cuando hagas una tanda, tocá «Listo» en la semana y se suma acá.</p>`; }
+  if (!low.length && !have.length) h += `<p class="hint dintro">No tenés salsas ni caldos guardados. Cuando hagas una tanda, tocá «Listo» arriba y se suma acá.</p>`;
   if (rest.length) h += `<details class="rfold dfold"><summary><span>${low.length || have.length ? "Otras preparaciones" : "Tus preparaciones"}</span><small>${rest.length}</small></summary><div class="rfin">${rest.map(row).join("")}</div></details>`;
-  return freezerSection() + h + `</section>`;
+  return freezerSection() + mpWeekBox() + h + `</section>`;
 }
 function renderSheet(){
   const root = $("#sheetRoot"); if (!root) return;
@@ -2749,7 +2748,6 @@ function viewMenuMeals(sub){
     const sl = f => i === ti ? `<div class="srow">${slotBtn(i, f)}${cookB(f)}</div>` : slotBtn(i, f);
     return `<section class="wday${i === ti ? " today" : ""}${i < ti ? " past" : ""}" aria-label="${esc(d.day)}"><div class="wd"><b>${i === ti ? "Hoy" : esc(d.day.slice(0, 3))}</b><span>${i === ti ? esc(d.day.toLowerCase()) + " " + dt.getDate() : dt.getDate()}</span></div>
       <div class="wmeals">${sl("lunch")}${sl("dinner")}${rem[i].map(x => `<div class="wrem">⏰ ${esc(x.text)}</div>`).join("")}${d.notes ? `<div class="wnote">✎ ${esc(d.notes)}</div>` : ""}</div></section>`; }).join("") + `</div>`;
-  h += mpWeekBox();
   return h;
 }
 function savedSection(){
