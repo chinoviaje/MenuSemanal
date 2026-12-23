@@ -442,6 +442,7 @@ select,input,textarea{border-radius:10px}
 .menu [role=menuitem]:disabled{color:var(--muted);opacity:.6;cursor:default;background:none}
 .seg{display:inline-flex;gap:2px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);border-radius:999px;padding:3px;margin:0 0 14px;max-width:100%;overflow-x:auto}
 .seg button{border:0;background:none;font:600 .88rem var(--body);color:var(--muted);padding:7px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.palseg{flex-wrap:wrap;overflow:visible;border-radius:18px}
 .pdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .seg button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
 .segn{display:inline-block;min-width:18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.72rem;line-height:18px;text-align:center;margin-left:4px}
@@ -698,7 +699,7 @@ select,input,textarea{border-radius:10px}
 /* modo claro / oscuro: se elige en cada aparato (por defecto, claro) */
 const THEME_KEY = "menu-casa-tema";
 const PAL_KEY = "menu-casa-paleta";
-const PALETTES = [["tomate", "Tomate", "#B03F27"], ["albahaca", "Albahaca", "#2B6B45"], ["berenjena", "Berenjena", "#6B3E91"], ["azul", "Azul (el de antes)", "#3D6E9E"]];
+const PALETTES = [["tomate", "Tomate", "#B03F27"], ["albahaca", "Albahaca", "#2B6B45"], ["berenjena", "Berenjena", "#6B3E91"], ["azul", "Azul (antes)", "#3D6E9E"]];
 function curPal(){ let p = "tomate"; try { p = localStorage.getItem(PAL_KEY) || "tomate"; } catch(e){} return PALETTES.some(x => x[0] === p) ? p : "tomate"; }
 function applyTheme(){ let t = "claro"; try { t = localStorage.getItem(THEME_KEY) || "claro"; } catch(e){}
   if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t === "oscuro" ? "dark" : "light";
