@@ -329,7 +329,10 @@ a.bm{cursor:grab}.stepbtn{margin:6px 0 4px}
 .impbox .improw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .impbox .improw input[type=url]{flex:1;min-width:200px}
 .impbox textarea{width:100%;margin-top:6px}
-.impbox .impfile{display:inline-flex;gap:6px;align-items:center;font-size:.85rem}
+.impbox .impfiles{display:grid;gap:4px}
+.impbox .impfile{display:flex;gap:6px;align-items:center;font-size:.85rem;min-width:0}
+.impbox .impfname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.impbox label.btn.disabled{opacity:.5;pointer-events:none}
 .impbox .impok{color:var(--ok);font-weight:600}
 .impbox .impnote{font-size:.85rem;background:var(--bg);border-radius:8px;padding:6px 8px}
 .rowed{display:grid;grid-template-columns:78px 96px minmax(0,1.3fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
@@ -3304,13 +3307,16 @@ function saveUnitDlg(){
   toast(was === p.unit ? "Guardado" : `Listo: ${p.name} ahora va por ${p.unit}` + (n ? `. Revisá ${n === 1 ? "la receta que lo usa" : "las " + n + " recetas que lo usan"}` : ""));
 }
 function impBoxHTML(){
-  const m = modal.imp || (modal.imp = {url: "", text: "", file: null});
-  if (!impOn()) return `<div class="impbox"><b>✨ Cargar desde un link, PDF o foto</b><div class="hint">Funciona en la app publicada en Vercel, entrando con tu usuario.</div></div>`;
-  const f = m.file;
-  return `<div class="impbox"><div><b>✨ Cargar desde un link, PDF o foto</b> <span class="hint">Instagram, X, YouTube o cualquier página de recetas. Claude la lee y completa el formulario.</span></div>
+  const m = modal.imp || (modal.imp = {url: "", text: "", files: []});
+  if (!impOn()) return `<div class="impbox"><b>✨ Cargar desde un link, PDF o fotos</b><div class="hint">Funciona en la app publicada en Vercel, entrando con tu usuario.</div></div>`;
+  const fs = m.files || [], mb = n => (n / 1048576).toFixed(1).replace(".", ",") + " MB";
+  const lock = m.busy || m.prepping;
+  return `<div class="impbox"><div><b>✨ Cargar desde un link, PDF o fotos</b> <span class="hint">Instagram, X, YouTube o cualquier página de recetas. Claude la lee y completa el formulario.</span></div>
     <div class="improw"><input id="impUrl" type="url" inputmode="url" placeholder="Pegá el link acá" value="${esc(m.url)}"${m.busy ? " disabled" : ""}>
-      <label class="btn small" for="impFile">📎 PDF o foto</label><input id="impFile" type="file" accept="application/pdf,image/*" hidden></div>
-    ${f ? `<div class="impfile">${f.type === "application/pdf" ? "📄" : "🖼️"} ${esc(f.name)} <span class="hint">${(f.size / 1048576).toFixed(1).replace(".", ",")} MB</span><button class="x linkbtn" id="impFileX" aria-label="Quitar archivo">quitar</button></div>` : ""}
+      ${fs.length < IMP_MAX_FILES ? `<label class="btn small${lock ? " disabled" : ""}" for="impFile">${fs.length ? "➕ Sumar más fotos" : "📎 PDF o fotos"}</label><input id="impFile" type="file" accept="application/pdf,image/*" multiple hidden${lock ? " disabled" : ""}>` : ""}</div>
+    ${fs.length ? `<div class="impfiles">${fs.map((f, i) => `<div class="impfile">${f.type === "application/pdf" ? "📄" : "🖼️"} <span class="impfname">${esc(f.name)}</span> <span class="hint">${mb(f.size)}</span><button class="x linkbtn" data-impx="${i}" aria-label="Quitar ${esc(f.name)}"${lock ? " disabled" : ""}>quitar</button></div>`).join("")}
+      ${fs.length > 1 ? `<div class="hint">Se mandan las ${fs.length} juntas y Claude arma una sola receta con todo.</div>` : `<div class="hint">Si la receta sigue en otra foto (por ejemplo, la preparación), sumala.</div>`}</div>` : ""}
+    ${m.prepping ? `<div class="hint">Preparando las fotos…</div>` : ""}
     <details${m.text ? " open" : ""}><summary class="hint" style="cursor:pointer">…o pegá el texto de la receta (por ejemplo, el de un posteo)</summary><textarea id="impText" rows="5" placeholder="Pegá acá los ingredientes y los pasos">${esc(m.text)}</textarea></details>
     <div class="improw"><button class="btn small primary" id="impGo"${m.busy ? " disabled" : ""}>${m.busy ? "Leyendo la receta…" : "Leer receta"}</button>${m.busy ? `<span class="hint">Tarda unos 20 a 40 segundos.</span>` : ""}</div>
     ${m.error ? `<div class="err">${esc(m.error)}${m.hint ? `<div class="hint" style="margin-top:4px">${esc(m.hint)}</div>` : ""}</div>` : ""}
@@ -3322,26 +3328,53 @@ function impRead(){
   const u = document.getElementById("impUrl"), t = document.getElementById("impText");
   if (u) m.url = u.value.trim(); if (t) m.text = t.value;
 }
-function impShrink(file){ // fotos: achicarlas para que entren en el pedido
+const IMP_MAX_FILES = 10;
+const IMP_BUDGET = 4.2e6; // caracteres en base64 de todos los archivos juntos: Vercel no acepta pedidos de más de 4,5 MB
+const IMP_LEVELS = [[1600, 0.85], [1300, 0.8], [1100, 0.75], [900, 0.7]]; // lado mayor y calidad, de mejor a más liviana
+function impShrink(file, lvl = 0){ // fotos: achicarlas para que entren en el pedido
+  const [side, q] = IMP_LEVELS[lvl];
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const d = c.toDataURL("image/jpeg", 0.85); res({type: "image/jpeg", data: d.split(",")[1], size: Math.round(d.length * 0.75)}); };
-    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("No pude abrir esa foto.")); };
+    img.onload = () => { const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const d = c.toDataURL("image/jpeg", q); res({type: "image/jpeg", data: d.split(",")[1], size: Math.round(d.length * 0.75)}); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error(`No pude abrir la foto ${file.name}.`)); };
     img.src = url;
   });
 }
-async function impPickFile(file){
-  if (!modal || !file) return;
+const impTotal = fs => fs.reduce((s, f) => s + f.data.length, 0);
+async function impFit(fs, keep){ // si se pasan del límite, achica más las fotos; si igual no entran, saca las nuevas del final
+  for (let lvl = 1; impTotal(fs) > IMP_BUDGET && lvl < IMP_LEVELS.length; lvl++)
+    for (const f of fs) if (f.orig && f.lvl < lvl) Object.assign(f, await impShrink(f.orig, lvl), {lvl});
+  let out = 0;
+  while (impTotal(fs) > IMP_BUDGET && fs.length > keep) { fs.pop(); out++; }
+  return out;
+}
+async function impPickFiles(list){
+  list = Array.from(list || []);
+  if (!modal || !list.length) return;
   impRead(); readDraft(); const m = modal.imp; m.error = ""; m.hint = ""; m.done = false;
-  try {
-    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-      if (file.size > 3.2 * 1048576) { m.error = `El PDF pesa ${(file.size / 1048576).toFixed(1).replace(".", ",")} MB y acá entran hasta 3 MB.`; m.hint = "Si el PDF está en internet, pegá su link (ahí entran hasta 25 MB). Si no, sacale fotos a las páginas de la receta y subilas."; return renderModal(); }
-      const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(new Error("No pude leer el PDF.")); r.readAsDataURL(file); });
-      m.file = {name: file.name, type: "application/pdf", data, size: file.size};
-    } else if (/^image\//.test(file.type)) { const s = await impShrink(file); m.file = {name: file.name, ...s}; }
-    else { m.error = "Ese archivo no lo puedo leer. Subí un PDF o una foto."; }
-  } catch (e) { m.error = e.message || "No pude leer el archivo."; }
+  const fs = m.files = m.files || [], had = fs.length, errs = [];
+  const room = IMP_MAX_FILES - had, extra = Math.max(0, list.length - room);
+  if (extra) list = list.slice(0, Math.max(0, room));
+  m.prepping = true; renderModal();
+  for (const file of list) {
+    try {
+      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+        if (file.size * 4 / 3 > IMP_BUDGET) { errs.push([`El PDF ${file.name} pesa ${(file.size / 1048576).toFixed(1).replace(".", ",")} MB y acá entran hasta 3 MB.`, "Si el PDF está en internet, pegá su link (ahí entran hasta 25 MB). Si no, sacale fotos a las páginas de la receta y subilas."]); continue; }
+        const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(new Error(`No pude leer el PDF ${file.name}.`)); r.readAsDataURL(file); });
+        fs.push({name: file.name, type: "application/pdf", data, size: file.size});
+      } else if (/^image\//.test(file.type)) { const sh = await impShrink(file, 0); fs.push({name: file.name, ...sh, orig: file, lvl: 0}); }
+      else errs.push([`${file.name}: ese archivo no lo puedo leer. Subí un PDF o fotos.`, ""]);
+    } catch (e) { errs.push([e.message || `No pude leer ${file.name}.`, ""]); }
+    if (!modal || modal.imp !== m) return; // cerraron la ventana mientras preparaba
+  }
+  let out = 0;
+  try { out = await impFit(fs, had); } catch (e) { errs.push([e.message || "No pude achicar las fotos.", ""]); }
+  if (!modal || modal.imp !== m) return;
+  m.prepping = false;
+  if (out) errs.push([out === 1 ? "La última no entró: todas juntas pesan demasiado para mandarlas de una vez." : `Las últimas ${out} no entraron: todas juntas pesan demasiado para mandarlas de una vez.`, "Quitá las que no hagan falta (o el PDF), o sacá capturas solo de la parte de la receta."]);
+  if (extra) errs.push([`Entran hasta ${IMP_MAX_FILES} archivos por receta, así que no sumé ${extra === 1 ? "1" : extra}.`, ""]);
+  if (errs.length) { m.error = errs.map(x => x[0]).join(" "); m.hint = errs.map(x => x[1]).filter(Boolean)[0] || ""; }
   renderModal();
 }
 function impProduct(np){ // crea (o reusa) el producto que Claude propuso
@@ -3381,21 +3414,23 @@ function impApply(r, source){
 async function impGo(){
   impRead(); readDraft();
   const m = modal.imp;
-  if (!m.url && !m.file && !String(m.text || "").trim()) { m.error = "Pegá un link, subí un PDF o una foto, o pegá el texto de la receta."; m.hint = ""; return renderModal(); }
+  if (m.prepping) return;
+  const fs = m.files || [];
+  if (!m.url && !fs.length && !String(m.text || "").trim()) { m.error = "Pegá un link, subí un PDF o fotos, o pegá el texto de la receta."; m.hint = ""; return renderModal(); }
   if (m.url && !/^https?:\/\//i.test(m.url)) m.url = "https://" + m.url;
   m.busy = true; m.error = ""; m.hint = ""; m.done = false; m.notes = ""; renderModal();
-  const body = {url: m.url || undefined, text: m.text || undefined, file: m.file ? {name: m.file.name, type: m.file.type, data: m.file.data} : undefined,
+  const body = {url: m.url || undefined, text: m.text || undefined, files: fs.length ? fs.map(f => ({name: f.name, type: f.type, data: f.data})) : undefined,
     cats: allCats(), products: state.products.map(p => ({id: p.id, name: p.name, shop: p.shop, unit: p.unit})), shops: SHOPS, units: UNIT_CHOICES, punits: UNITS};
   let j = null, status = 0;
   try { const r = await fetch(IMP_URL, {method: "POST", cache: "no-store", headers: Object.assign({"Content-Type": "application/json"}, srvHeaders()), body: JSON.stringify(body)}); status = r.status; if (status === 200 && srv && srv.cuenta) srv.cuenta.recetas.usadas++; try { j = await r.json(); } catch (e) {} }
   catch (e) { j = {ok: false, error: navigator.onLine === false ? "No hay conexión a internet." : "No pude hablar con el servidor."}; }
   if (!modal || !modal.imp) return; // cerraron la ventana mientras leía
   m.busy = false;
-  if (status === 413) j = {ok: false, error: "El archivo es demasiado grande para mandarlo.", hint: "Probá con una foto o pegando el texto."};
+  if (status === 413) j = {ok: false, error: fs.length > 1 ? "Los archivos juntos pesan demasiado para mandarlos." : "El archivo es demasiado grande para mandarlo.", hint: fs.length > 1 ? "Quitá alguno que no haga falta y probá de nuevo." : "Probá con una foto o pegando el texto."};
   if (!j) j = {ok: false, error: status === 504 ? "Tardó demasiado. Probá de nuevo." : status === 404 ? "Falta publicar la función api/receta en Vercel." : "El servidor respondió con un error (" + status + ")."};
   if (!j.ok) { m.error = j.error || "No pude leer la receta."; m.hint = j.hint || ""; return renderModal(); }
   impApply(j.recipe, j.source);
-  m.done = true; m.notes = String(j.recipe.sourceNotes || ""); m.file = null; modal.error = "";
+  m.done = true; m.notes = String(j.recipe.sourceNotes || ""); m.files = []; modal.error = "";
   renderModal(); toast("Receta cargada: revisala y guardala");
 }
 function saveRecipe(){
@@ -4641,7 +4676,7 @@ document.addEventListener("click", async e => {
   if (t.id === "mCancel") { if (modal.draft.id) { modal.edit = false; modal.draft = clone(recById(modal.draft.id)); modal.error = ""; return renderModal(); } return closeModal(); }
   if (t.id === "mSave") return saveRecipe();
   if (t.id === "impGo") return impGo();
-  if (t.id === "impFileX") { impRead(); readDraft(); modal.imp.file = null; return renderModal(); }
+  if (t.dataset.impx !== undefined) { impRead(); readDraft(); const m = modal.imp; m.files.splice(Number(t.dataset.impx), 1); m.error = ""; m.hint = ""; return renderModal(); }
   if (t.id === "addRow") { readDraft(); modal.draft.rows.push({q:null, u:"", name:"", p:null}); renderModal(); document.getElementById("rq-" + (modal.draft.rows.length - 1))?.focus(); return; }
   if (t.dataset.rrm !== undefined) { readDraft(); modal.draft.rows.splice(Number(t.dataset.rrm), 1); return renderModal(); }
   if (t.dataset.tagtoggle) { readDraft(); const tg = modal.draft.tags = modal.draft.tags || []; const n = t.dataset.tagtoggle; const i = tg.indexOf(n); if (i >= 0) tg.splice(i, 1); else tg.push(n); return renderModal(); }
@@ -4814,7 +4849,7 @@ document.addEventListener("click", async e => {
   if (t.id === "impNo") { pendingImport = null; closeModal(); return; }
 });
 document.addEventListener("change", e => {
-  if (e.target.id === "impFile") { const f = e.target.files && e.target.files[0]; e.target.value = ""; impPickFile(f); return; }
+  if (e.target.id === "impFile") { const fs = Array.from(e.target.files || []); e.target.value = ""; impPickFiles(fs); return; }
   if (e.target.dataset && e.target.dataset.suq) { const v = Number(String(e.target.value).replace(",", ".")) * (Number(e.target.dataset.mul) || 1); state.boughtQ = state.boughtQ || {}; if (v > 0) state.boughtQ[e.target.dataset.suq] = v; else delete state.boughtQ[e.target.dataset.suq]; save(); setTimeout(() => { if (superMode) renderSuper(); }, 0); return; }
   if (e.target.id === "prevSunSel") { state.prevSun = e.target.value ? {dinner: e.target.value, dinnerSalsa: null} : null; save(); render(); return; }
   const t = e.target;
