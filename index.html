@@ -174,7 +174,7 @@ label.f{display:grid;gap:4px;font-size:.82rem;color:var(--muted);font-weight:600
 .confirm{background:var(--sunk);border-radius:8px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .err{color:var(--danger);font-size:.85rem;font-weight:600}
 /* PRODUCTOS */
-.ptable{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.ptable{overflow:auto;max-height:calc(100vh - 190px);max-height:calc(100dvh - 190px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
 table{border-collapse:collapse;width:100%;min-width:640px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--sunk);text-align:left;vertical-align:middle}
 th{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
@@ -199,8 +199,11 @@ td.uses{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .remind{font-size:.82rem;color:var(--salsa-fg);font-weight:600;margin-top:3px}
 .brand{font-size:.86em;color:var(--muted)}
 .ptable input.sm{max-width:110px;min-width:90px}
-.ptable input.pname{min-width:240px}.ptable input.pbrand{min-width:240px}
-.ptable select[data-pf="shop"]{min-width:300px}.ptable select[data-pf="unit"]{min-width:100px}.ptable input[data-pf="plural"]{min-width:100px}
+.ptable input.pname{min-width:170px;width:100%}.ptable input.pbrand{min-width:130px;width:100%}
+.ptable select[data-pf="shop"]{min-width:0;width:auto;max-width:none}
+.ptable thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:0 1px 0 var(--line)}
+.ptable th:first-child,.ptable td:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}.ptable thead th:first-child{z-index:3}
+.ptable tr.has td:first-child{background:color-mix(in srgb, var(--accent) 7%, var(--surface))}.ptable select[data-pf="unit"]{min-width:100px}.ptable input[data-pf="plural"]{min-width:100px}
 .planbox{background:var(--card);border:1px solid var(--accent);border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}
 .planrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.planrow>.hint:first-child{min-width:78px}
 .pick .dice{padding:4px 6px}
