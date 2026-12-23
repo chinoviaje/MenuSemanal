@@ -2435,6 +2435,7 @@ function render(){
 }
   $("#servNum").textContent = state.comensales;
   const m = $("#main");
+  const ptX = $(".ptable", m)?.scrollLeft || 0;
   const head = t => `<div class="pagehead"><div><h2 class="ptitle">${t}</h2></div></div>`;
   const segRec = () => `<div class="pagehead"><div><h2 class="ptitle">Recetas</h2></div><div class="pacts"><button class="btn" data-calcgo="equiv" title="Conversor de medidas: tazas, cucharadas, ml / cc y gramos" aria-label="Conversor de medidas">🥄<span class="hide-xs"> Conversor</span></button><button class="btn primary" id="newRec">＋ Nueva receta</button>
       <div class="more"><button class="iconbtn" id="recMore" aria-label="Más opciones de recetas" aria-expanded="${openMenu === "rec"}">⋯</button>${openMenu === "rec" ? `<div class="menu" role="menu">${CALC_LIST.map(([id, ic, n]) => `<button role="menuitem" data-calcgo="${id}">${ic} ${esc(n)}</button>`).join("")}<button role="menuitem" id="catsBtn">Categorías y etiquetas</button></div>` : ""}</div></div></div>` + seg([["recetas", "Recetas"], ["especiales", "Especiales"], ["calcular", "🧮 Calcular"]], tab);
@@ -2451,6 +2452,7 @@ function render(){
   else if (tab === "historial") m.innerHTML = segMas() + historySection() + `<section class="block"><h2 class="stitle">Lo que comemos</h2>` + viewStats() + `</section>`;
   else if (tab === "guardados") m.innerHTML = segMas() + savedSection();
   else m.innerHTML = segMas() + backupBanner() + viewDatos();
+  if (ptX) { const pt = $(".ptable", m); if (pt) pt.scrollLeft = ptX; }
   if (tab !== "datos" && (fileState === "needs-permission" || fileState === "error")) m.insertAdjacentHTML("afterbegin", `<div style="margin-top:14px">${baseBar()}</div>`);
   renderSheet();
 }
@@ -3017,7 +3019,7 @@ function viewProductos(){
 function viewProductosAll(){
   const usage = {};
   state.recipes.forEach(r => itemsOf(r).forEach(it => (usage[it.p] = usage[it.p] || []).push(r.name)));
-  let h = `<div class="toolbar"><h2>Productos</h2><span class="hint">Los que se pueden elegir como ingredientes. g y ml se suman y pasan a kg / l.</span><button class="btn primary" id="newProd">Agregar producto</button></div><!--SUB-->${priceOpen ? pricePanel() : ""}<div class="ptable"><table><thead><tr><th>Producto</th><th title="Lo que ya tenés: se descuenta de la lista de compras">🏠 En casa</th><th>Marca</th><th title="Cómo viene: pote, paquete, botella… y cuánto trae">Presentación</th><th>Comercio</th><th title="Tocala para cambiarla">Unidad</th><th>Recetas</th><th></th></tr></thead><tbody>`;
+  let h = `<div class="toolbar"><h2>Productos</h2><span class="hint">Los que se pueden elegir como ingredientes. g y ml se suman y pasan a kg / l.</span><button class="btn primary" id="newProd">Agregar producto</button></div><!--SUB-->${priceOpen ? pricePanel() : ""}<div class="ptable"><table><thead><tr><th>Producto</th><th title="Tocala para cambiarla">Unidad</th><th title="Lo que ya tenés: se descuenta de la lista de compras">🏠 En casa</th><th>Marca</th><th title="Cómo viene: pote, paquete, botella… y cuánto trae">Presentación</th><th>Comercio</th><th>Recetas</th><th></th></tr></thead><tbody>`;
   const need = weekNeeds(), q = prodQ.trim().toLowerCase();
   const sorted = [...state.products].filter(p => (prodView !== "encasa" || state.stock[p.id] !== undefined) && (!q || (p.name + " " + (p.brand || "")).toLowerCase().includes(q))).sort((a,b) => (SHOPS.indexOf(a.shop) - SHOPS.indexOf(b.shop)) || a.name.localeCompare(b.name,"es"));
   if (!sorted.length) h += `<tr><td colspan="8" class="hint" style="padding:14px">${prodView === "encasa" ? "Todavía no anotaste nada que tengas en casa. En «Todos», escribí cuánto tenés en la columna 🏠 En casa." : "No hay productos con ese nombre."}</td></tr>`;
@@ -3026,12 +3028,12 @@ function viewProductosAll(){
     const st = sv === undefined ? (nd > 0 ? `<small class="hint">el menú usa ${esc(fmtQty(nd, p))}</small>` : "") : nd > 0 ? (sv === "all" || Number(sv) >= nd - 1e-6 ? `<small class="ok">✓ alcanza</small>` : `<small class="falta">faltan ${esc(fmtQty(nd - Number(sv), p))}</small>`) : `<small class="hint">no lo usa el menú</small>`;
     const u = usage[p.id] || [];
     h += `<tr${sv !== undefined ? ' class="has"' : ""}><td><input id="pn-${p.id}" data-pf="name" data-pid="${p.id}" value="${esc(p.name)}" title="${esc(p.name)}" class="pname"></td>
+      <td><button class="unitbtn" id="pu-${p.id}" data-unitdlg="${p.id}" title="Cambiar la unidad de ${esc(p.name)}" aria-label="Unidad de ${esc(p.name)}: ${esc(p.unit)}. Cambiar">${esc(p.unit)} ✎</button></td>
       <td class="stockcell"><span class="pin"><input id="pk-${p.id}" data-stock="${p.id}" value="${sv === "all" ? "todo" : esc(sv ?? "")}" placeholder="—" aria-label="Cuánto tenés en casa de ${esc(p.name)}"> <small class="hint">${esc(ul)}</small></span>${st}</td>
       ${isFresh(p) ? `<td class="na" colspan="2"><span class="hint" title="En carnicería y verdulería no se usa marca ni presentación">—</span></td>` : `<td><input id="pb-${p.id}" data-pf="brand" data-pid="${p.id}" value="${esc(p.brand || "")}" placeholder="—" title="${esc(p.brand || "")}" class="pbrand" aria-label="Marca de ${esc(p.name)}"></td>
       <td style="white-space:nowrap"><input class="sm" id="pt-${p.id}" data-pf="packType" data-pid="${p.id}" list="packList" value="${esc(p.packType || "")}" placeholder="envase" aria-label="Envase">
         <input class="sm" id="pz-${p.id}" data-pf="packSize" data-pid="${p.id}" type="number" min="0" step="any" value="${p.packSize || ""}" placeholder="trae" style="max-width:70px" aria-label="Cuánto trae"> <span class="hint">${esc(p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || p.unit))}</span></td>`}
       <td><select id="ps-${p.id}" data-pf="shop" data-pid="${p.id}">${SHOPS.map(s => `<option${s === p.shop ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></td>
-      <td><button class="unitbtn" id="pu-${p.id}" data-unitdlg="${p.id}" title="Cambiar la unidad de ${esc(p.name)}" aria-label="Unidad de ${esc(p.name)}: ${esc(p.unit)}. Cambiar">${esc(p.unit)} ✎</button></td>
       <td class="uses" title="${esc(u.join(", "))}">${u.length}</td>
       <td>${u.length ? "" : `<button class="btn small danger" data-delprod="${p.id}">Borrar</button>`}</td></tr>`;
   }
@@ -3233,7 +3235,7 @@ function unitUses(pid){
   for (const r of state.recipes) { const rows = (r.rows || []).filter(x => x.p === pid && Number(x.q) > 0); if (rows.length) out.push({r, q: rows.map(x => Number(x.q))}); }
   return out;
 }
-const udQty = (q, u, pl) => nf(q) + " " + (u === "g" || u === "ml" ? u : (q <= 1 ? u : pl));
+const udQty = (q, u, pl) => u === "g" || u === "ml" ? nf(q) + " " + u : half(q) + " " + (q <= 1 ? u : pl);
 function openUnitDlg(pid){
   const p = prodById(pid); if (!p) return;
   unitDlg = {pid, unit: p.unit, plural: p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || autoPlural(p.unit)), touched: false};
