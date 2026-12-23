@@ -335,6 +335,11 @@ a.bm{cursor:grab}.stepbtn{margin:6px 0 4px}
 .rowed{display:grid;grid-template-columns:78px 96px minmax(0,1.3fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
 .rowed.head{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
 .rowed .lk{font-size:.82rem;color:var(--muted);padding-left:4px}
+button.lkbtn{font:inherit;font-size:.82rem;color:var(--fg);background:transparent;border:1px dashed var(--line);border-radius:8px;padding:4px 6px;cursor:pointer;text-align:left}
+button.unitbtn{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;white-space:nowrap}
+button.unitlink{font:inherit;font-size:.85rem;color:var(--muted);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:0;cursor:pointer}
+#unitRoot .backdrop{z-index:30}
+.udwarn{background:var(--salsa);border:1px solid var(--salsa-line);border-radius:10px;padding:10px 12px;font-size:.9rem}.udwarn ul{margin:6px 0 0;padding-left:18px}
 .rowed button.x{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
 @media (max-width:700px){.rowed{grid-template-columns:70px 1fr 30px}.rowed .nm{grid-column:1 / -1;order:-1}.rowed .pr{grid-column:1 / 3}.rowed.head{display:none}}
 .tagpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -633,6 +638,7 @@ select,input,textarea{border-radius:10px}
 <div id="modalRoot"></div>
 <div id="calcRoot"></div>
 <div id="sheetRoot"></div><div id="cookRoot"></div><div id="superRoot"></div>
+<div id="unitRoot"></div>
 <div id="toastRoot"></div>
 <input type="file" id="fileIn" accept=".json,.xlsx,.xls,application/json" hidden>
 
@@ -741,6 +747,9 @@ function normalize(s){
   migratePaellas(s);
   migrateBrands(s);
   migrateUserRecipes(s);
+  // el plural va con la unidad: si quedó el de otra unidad (ej.: unidad con «latas»), se corrige
+  { const pls = new Set(Object.values(P_PLURAL)); for (const p of (s.products || [])) { if (!p || !p.unit) continue;
+    if (p.unit === "g" || p.unit === "ml") p.plural = p.unit; else if (!p.plural || (pls.has(p.plural) && p.plural !== autoPlural(p.unit))) p.plural = autoPlural(p.unit); } }
   if (!Array.isArray(s.pans)) { s.pans = [{id: "m1", name: "Mi paellera grande (hornalla grande)", sup: 28, inf: 25, c: {16: 535}}]; if (!s.calcPrefs) s.calcPrefs = {sel: "m:m1", t: 16}; }
   return s;
 }
@@ -2182,7 +2191,7 @@ function viewEnCasa(){
       if (nd > 0) { if (v === "all" || Number(v) >= nd - 1e-6) st = `<span class="ok">✓ alcanza para el menú (usás ${esc(fmtQty(nd, p))})</span>`; else st = `<span class="falta">el menú usa ${esc(fmtQty(nd, p))}: faltan ${esc(fmtQty(nd - Number(v), p))} (van a la lista)</span>`; }
       else st = `<span class="hint">no lo usa el menú de esta semana</span>`;
       return `<div class="item stockrow"><span><span class="n">${esc(p.name)}</span><br><span class="u">${st}</span></span>
-        <span class="qcol"><span style="display:flex;gap:4px;align-items:center"><input data-stock="${p.id}" value="${v === "all" ? "todo" : esc(v)}" style="width:76px" aria-label="Cuánto tenés de ${esc(p.name)}"><span class="hint">${esc(unitLbl(p))}</span></span>
+        <span class="qcol"><span style="display:flex;gap:4px;align-items:center"><input data-stock="${p.id}" value="${v === "all" ? "todo" : esc(v)}" style="width:76px" aria-label="Cuánto tenés de ${esc(p.name)}"><button class="unitlink" data-unitdlg="${p.id}" title="Cambiar la unidad de ${esc(p.name)}">${esc(unitLbl(p))}</button></span>
         <button class="imore" data-haveclear="${p.id}" title="Ya no tengo" aria-label="Ya no tengo ${esc(p.name)}">✕</button></span></div>`;
     }).join("") + `</section>`;
   }
@@ -2426,6 +2435,7 @@ function render(){
 }
   $("#servNum").textContent = state.comensales;
   const m = $("#main");
+  const ptX = $(".ptable", m)?.scrollLeft || 0;
   const head = t => `<div class="pagehead"><div><h2 class="ptitle">${t}</h2></div></div>`;
   const segRec = () => `<div class="pagehead"><div><h2 class="ptitle">Recetas</h2></div><div class="pacts"><button class="btn" data-calcgo="equiv" title="Conversor de medidas: tazas, cucharadas, ml / cc y gramos" aria-label="Conversor de medidas">🥄<span class="hide-xs"> Conversor</span></button><button class="btn primary" id="newRec">＋ Nueva receta</button>
       <div class="more"><button class="iconbtn" id="recMore" aria-label="Más opciones de recetas" aria-expanded="${openMenu === "rec"}">⋯</button>${openMenu === "rec" ? `<div class="menu" role="menu">${CALC_LIST.map(([id, ic, n]) => `<button role="menuitem" data-calcgo="${id}">${ic} ${esc(n)}</button>`).join("")}<button role="menuitem" id="catsBtn">Categorías y etiquetas</button></div>` : ""}</div></div></div>` + seg([["recetas", "Recetas"], ["especiales", "Especiales"], ["calcular", "🧮 Calcular"]], tab);
@@ -2442,6 +2452,7 @@ function render(){
   else if (tab === "historial") m.innerHTML = segMas() + historySection() + `<section class="block"><h2 class="stitle">Lo que comemos</h2>` + viewStats() + `</section>`;
   else if (tab === "guardados") m.innerHTML = segMas() + savedSection();
   else m.innerHTML = segMas() + backupBanner() + viewDatos();
+  if (ptX) { const pt = $(".ptable", m); if (pt) pt.scrollLeft = ptX; }
   if (tab !== "datos" && (fileState === "needs-permission" || fileState === "error")) m.insertAdjacentHTML("afterbegin", `<div style="margin-top:14px">${baseBar()}</div>`);
   renderSheet();
 }
@@ -3002,33 +3013,32 @@ function prodSubtabsOLD(){ const ns = Object.keys(state.stock).filter(id => prod
   return `<div class="subtabs" role="tablist"><button role="tab" data-prodview="todos" aria-selected="${prodView === "todos"}">📦 Todos los productos</button><button role="tab" data-prodview="encasa" aria-selected="${prodView === "encasa"}">🏠 En casa${ns ? ` <span class="tabn" style="background:var(--accent)">${ns}</span>` : ""}</button></div>`; }
 let prodMode = "casa";
 function viewProductos(){
-  if (prodMode !== "tabla") return `<div>` + viewEnCasa() + `</div><div class="dmore"><button class="btn" id="prodTable">Editar productos: marcas y presentación</button></div>`;
+  if (prodMode !== "tabla") return `<div>` + viewEnCasa() + `</div><div class="dmore"><button class="btn" id="prodTable">Editar productos: marcas, presentación y unidad</button></div>`;
   return `<div class="toolbar" style="margin-top:0"><button class="btn small" id="prodBack">← Volver a lo que hay en casa</button></div>` + viewProductosAll().replace("<!--SUB-->", `<div class="chips" style="margin:0 0 10px"><input id="prodQ" type="search" placeholder="Buscar producto" value="${esc(prodQ)}" style="max-width:260px"></div>`);
 }
 function viewProductosAll(){
   const usage = {};
   state.recipes.forEach(r => itemsOf(r).forEach(it => (usage[it.p] = usage[it.p] || []).push(r.name)));
-  let h = `<div class="toolbar"><h2>Productos</h2><span class="hint">Los que se pueden elegir como ingredientes. g y ml se suman y pasan a kg / l.</span><button class="btn primary" id="newProd">Agregar producto</button></div><!--SUB-->${priceOpen ? pricePanel() : ""}<div class="ptable"><table><thead><tr><th>Producto</th><th title="Lo que ya tenés: se descuenta de la lista de compras">🏠 En casa</th><th>Marca</th><th title="Cómo viene: pote, paquete, botella… y cuánto trae">Presentación</th><th>Comercio</th><th>Unidad</th><th>Plural</th><th>Recetas</th><th></th></tr></thead><tbody>`;
+  let h = `<div class="toolbar"><h2>Productos</h2><span class="hint">Los que se pueden elegir como ingredientes. g y ml se suman y pasan a kg / l.</span><button class="btn primary" id="newProd">Agregar producto</button></div><!--SUB-->${priceOpen ? pricePanel() : ""}<div class="ptable"><table><thead><tr><th>Producto</th><th title="Tocala para cambiarla">Unidad</th><th title="Lo que ya tenés: se descuenta de la lista de compras">🏠 En casa</th><th>Marca</th><th title="Cómo viene: pote, paquete, botella… y cuánto trae">Presentación</th><th>Comercio</th><th>Recetas</th><th></th></tr></thead><tbody>`;
   const need = weekNeeds(), q = prodQ.trim().toLowerCase();
   const sorted = [...state.products].filter(p => (prodView !== "encasa" || state.stock[p.id] !== undefined) && (!q || (p.name + " " + (p.brand || "")).toLowerCase().includes(q))).sort((a,b) => (SHOPS.indexOf(a.shop) - SHOPS.indexOf(b.shop)) || a.name.localeCompare(b.name,"es"));
-  if (!sorted.length) h += `<tr><td colspan="10" class="hint" style="padding:14px">${prodView === "encasa" ? "Todavía no anotaste nada que tengas en casa. En «Todos», escribí cuánto tenés en la columna 🏠 En casa." : "No hay productos con ese nombre."}</td></tr>`;
+  if (!sorted.length) h += `<tr><td colspan="8" class="hint" style="padding:14px">${prodView === "encasa" ? "Todavía no anotaste nada que tengas en casa. En «Todos», escribí cuánto tenés en la columna 🏠 En casa." : "No hay productos con ese nombre."}</td></tr>`;
   for (const p of sorted) {
     const sv = state.stock[p.id], nd = need[p.id] || 0, ul = p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || p.unit);
     const st = sv === undefined ? (nd > 0 ? `<small class="hint">el menú usa ${esc(fmtQty(nd, p))}</small>` : "") : nd > 0 ? (sv === "all" || Number(sv) >= nd - 1e-6 ? `<small class="ok">✓ alcanza</small>` : `<small class="falta">faltan ${esc(fmtQty(nd - Number(sv), p))}</small>`) : `<small class="hint">no lo usa el menú</small>`;
     const u = usage[p.id] || [];
     h += `<tr${sv !== undefined ? ' class="has"' : ""}><td><input id="pn-${p.id}" data-pf="name" data-pid="${p.id}" value="${esc(p.name)}" title="${esc(p.name)}" class="pname"></td>
+      <td><button class="unitbtn" id="pu-${p.id}" data-unitdlg="${p.id}" title="Cambiar la unidad de ${esc(p.name)}" aria-label="Unidad de ${esc(p.name)}: ${esc(p.unit)}. Cambiar">${esc(p.unit)} ✎</button></td>
       <td class="stockcell"><span class="pin"><input id="pk-${p.id}" data-stock="${p.id}" value="${sv === "all" ? "todo" : esc(sv ?? "")}" placeholder="—" aria-label="Cuánto tenés en casa de ${esc(p.name)}"> <small class="hint">${esc(ul)}</small></span>${st}</td>
       ${isFresh(p) ? `<td class="na" colspan="2"><span class="hint" title="En carnicería y verdulería no se usa marca ni presentación">—</span></td>` : `<td><input id="pb-${p.id}" data-pf="brand" data-pid="${p.id}" value="${esc(p.brand || "")}" placeholder="—" title="${esc(p.brand || "")}" class="pbrand" aria-label="Marca de ${esc(p.name)}"></td>
       <td style="white-space:nowrap"><input class="sm" id="pt-${p.id}" data-pf="packType" data-pid="${p.id}" list="packList" value="${esc(p.packType || "")}" placeholder="envase" aria-label="Envase">
         <input class="sm" id="pz-${p.id}" data-pf="packSize" data-pid="${p.id}" type="number" min="0" step="any" value="${p.packSize || ""}" placeholder="trae" style="max-width:70px" aria-label="Cuánto trae"> <span class="hint">${esc(p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || p.unit))}</span></td>`}
       <td><select id="ps-${p.id}" data-pf="shop" data-pid="${p.id}">${SHOPS.map(s => `<option${s === p.shop ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></td>
-      <td><select id="pu-${p.id}" data-pf="unit" data-pid="${p.id}">${UNITS.concat(UNITS.includes(p.unit) ? [] : [p.unit]).map(s => `<option${s === p.unit ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></td>
-      <td><input id="pp-${p.id}" data-pf="plural" data-pid="${p.id}" value="${esc(p.plural)}" style="max-width:120px"></td>
       <td class="uses" title="${esc(u.join(", "))}">${u.length}</td>
       <td>${u.length ? "" : `<button class="btn small danger" data-delprod="${p.id}">Borrar</button>`}</td></tr>`;
   }
   return h + `</tbody></table></div><datalist id="packList">${PACKS.map(x => `<option value="${x}">`).join("")}</datalist>
-    <p class="hint"><b>Marca y presentación</b> (opcional): ej. La Serenísima · pote 250 (ml). Si cargás cuánto trae, la lista te dice cuántos envases comprar («2 potes») y cuánto necesitás.</p><p class="hint"><b>🏠 En casa</b>: escribí cuánto tenés (en la unidad del producto) o «todo» si te sobra. Se descuenta de la lista de compras de la semana. Solo se pueden borrar los productos que no usa ninguna receta.</p>`;
+    <p class="hint"><b>Marca y presentación</b> (opcional): ej. La Serenísima · pote 250 (ml). Si cargás cuánto trae, la lista te dice cuántos envases comprar («2 potes») y cuánto necesitás.</p><p class="hint"><b>🏠 En casa</b>: escribí cuánto tenés (en la unidad del producto) o «todo» si te sobra. Se descuenta de la lista de compras de la semana. Solo se pueden borrar los productos que no usa ninguna receta.</p><p class="hint"><b>Unidad</b>: tocala para cambiarla (por ejemplo, de lata a unidad). También se cambia desde la receta, al editarla.</p>`;
 }
 function whereText(){
   if (dref) return "Tus datos se guardan solos en tu cuenta de Claude.";
@@ -3147,11 +3157,11 @@ function renderModal(){
           <option value="horas"${d.prev && d.prev.when === "horas" ? " selected" : ""}>Sí, unas horas antes</option></select></label>
         <label class="f">¿Qué?<input id="fPT" value="${esc(d.prev ? d.prev.text : "")}" placeholder="ej.: poner las lentejas en remojo"></label></div>
       <div><h3 style="margin-bottom:4px">Ingredientes (para las ${serves(d)} porciones que rinde)</h3>
-        <div class="hint" style="margin-bottom:6px">Un ingrediente por fila. Si lo vinculás a un producto, va a la lista de compras (y usa la unidad del producto). Sin cantidad = «a gusto».</div>
+        <div class="hint" style="margin-bottom:6px">Un ingrediente por fila. Si lo vinculás a un producto, va a la lista de compras y usa la unidad del producto (tocala para cambiarla). Sin cantidad = «a gusto».</div>
         <div class="rowsed"><div class="rowed head"><span>Cant.</span><span>Unidad</span><span>Ingrediente</span><span>Para comprar</span><span></span></div>
         ${d.rows.map((x, k) => { const p = x.p ? prodById(x.p) : null;
           return `<div class="rowed"><input id="rq-${k}" type="number" min="0" step="any" value="${x.q === null || x.q === undefined ? "" : esc(x.q)}" aria-label="Cantidad">
-            ${p ? `<span class="lk">${esc(p.unit)}</span>` : `<select id="ru-${k}" aria-label="Unidad">${UNIT_CHOICES.map(u => `<option value="${u}"${u === (x.u || "") ? " selected" : ""}>${u || "—"}</option>`).join("")}</select>`}
+            ${p ? `<button type="button" class="lkbtn" data-unitdlg="${p.id}" title="Cambiar la unidad de ${esc(p.name)}">${esc(p.unit)} ✎</button>` : `<select id="ru-${k}" aria-label="Unidad">${UNIT_CHOICES.map(u => `<option value="${u}"${u === (x.u || "") ? " selected" : ""}>${u || "—"}</option>`).join("")}</select>`}
             <input class="nm" id="rn-${k}" value="${esc(x.name)}" placeholder="ej.: cebolla picada" aria-label="Ingrediente">
             <select class="pr" id="rp-${k}" data-rp="${k}" aria-label="Producto para comprar"><option value="">— no se compra —</option>${x.p === "__np" && x.np ? `<option value="__np" selected>➕ Nuevo: ${esc(x.np.name)} (${esc(x.np.shop)})</option>` : ""}${prodOpts(x.p).replace('<option value="">Elegí producto…</option>', "")}</select>
             <button class="x" data-rrm="${k}" aria-label="Quitar fila" title="Quitar">×</button></div>`; }).join("")}
@@ -3217,6 +3227,45 @@ function readDraft(){
 const IMP_URL = "api/receta";
 const impOn = () => !!(srv && (CUENTAS() ? srv.token : srv.key) && SRV_URL === "api/base");
 const P_PLURAL = {unidad: "unidades", atado: "atados", planta: "plantas", caja: "cajas", lata: "latas", paquete: "paquetes", sobre: "sobres", frasco: "frascos", diente: "dientes", docena: "docenas", botella: "botellas", bolsa: "bolsas"};
+const autoPlural = u => { u = String(u || "").trim(); if (!u || u === "g" || u === "ml") return u; return P_PLURAL[u] || (/[aeiouáéíóú]$/i.test(u) ? u + "s" : u.replace(/z$/i, "c") + "es"); };
+/* ---------- cambiar la unidad de un producto (desde la tabla, En casa o la receta) ---------- */
+let unitDlg = null; // {pid, unit, plural, touched}
+function unitUses(pid){
+  const out = [];
+  for (const r of state.recipes) { const rows = (r.rows || []).filter(x => x.p === pid && Number(x.q) > 0); if (rows.length) out.push({r, q: rows.map(x => Number(x.q))}); }
+  return out;
+}
+const udQty = (q, u, pl) => u === "g" || u === "ml" ? nf(q) + " " + u : half(q) + " " + (q <= 1 ? u : pl);
+function openUnitDlg(pid){
+  const p = prodById(pid); if (!p) return;
+  unitDlg = {pid, unit: p.unit, plural: p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || autoPlural(p.unit)), touched: false};
+  renderUnitDlg(); setTimeout(() => $("#udU")?.focus(), 50);
+}
+function closeUnitDlg(){ unitDlg = null; $("#unitRoot").innerHTML = ""; }
+function udPreview(){ const d = unitDlg; const pl = d.unit === "g" || d.unit === "ml" ? d.unit : (d.plural.trim() || autoPlural(d.unit));
+  return d.unit === "g" || d.unit === "ml" ? `Así se lee: 250 ${d.unit} · y en la lista pasa a ${d.unit === "g" ? "kg" : "l"} si es mucho.` : `Así se lee: 1 ${d.unit} · 2 ${pl}`; }
+function renderUnitDlg(){
+  const d = unitDlg; if (!d) return; const p = prodById(d.pid); if (!p) return closeUnitDlg();
+  const gm = d.unit === "g" || d.unit === "ml", changed = d.unit !== p.unit, uses = unitUses(p.id), sv = state.stock[p.id];
+  const opts = UNITS.concat(UNITS.includes(p.unit) ? [] : [p.unit]);
+  const oldPl = p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || p.unit), newPl = gm ? d.unit : (d.plural.trim() || autoPlural(d.unit));
+  const list = uses.slice(0, 8).map(x => `<li><b>${esc(x.r.name)}</b>: ${x.q.map(q => esc(udQty(q, p.unit, oldPl)) + " → " + esc(udQty(q, d.unit, newPl))).join(", ")}</li>`).join("") + (uses.length > 8 ? `<li>y ${uses.length - 8} más</li>` : "");
+  const stockLine = sv !== undefined && sv !== "all" && Number(sv) > 0 ? `<p style="margin:8px 0 0">En casa tenés anotado ${esc(udQty(Number(sv), p.unit, oldPl))}: pasa a ${esc(udQty(Number(sv), d.unit, newPl))}.</p>` : "";
+  $("#unitRoot").innerHTML = `<div class="backdrop" id="unitBack"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="udTitle" style="width:min(480px,100%)"><div class="head"><h2 id="udTitle">Unidad de ${esc(p.name)}</h2></div>
+    <p class="hint" style="margin:0">Es en lo que se cuentan las cantidades de este producto en las recetas, la lista de compras y lo que tenés en casa.</p>
+    <label class="f">Se cuenta por<select id="udU">${opts.map(u => `<option${u === d.unit ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
+    ${gm ? "" : `<label class="f">Si es más de uno se dice<input id="udP" value="${esc(d.plural)}" placeholder="${esc(autoPlural(d.unit))}"></label>`}
+    <p class="hint" id="udPrev" style="margin:0">${esc(udPreview())}</p>
+    ${changed && (uses.length || stockLine) ? `<div class="udwarn">${uses.length ? `<b>${uses.length === 1 ? "Lo usa 1 receta" : "Lo usan " + uses.length + " recetas"}.</b> Las cantidades quedan con el mismo número. Revisalas, porque 1 ${esc(p.unit)} no siempre es 1 ${esc(d.unit)}:<ul>${list}</ul>` : ""}${stockLine}</div>` : ""}
+    <div class="confirm"><button class="btn primary" id="udGo">Guardar</button><button class="btn" id="udNo">Cancelar</button></div></div></div>`;
+}
+function saveUnitDlg(){
+  const d = unitDlg, p = d && prodById(d.pid); if (!p) return closeUnitDlg();
+  const gm = d.unit === "g" || d.unit === "ml", was = p.unit, n = unitUses(p.id).length;
+  p.unit = d.unit; p.plural = gm ? d.unit : (d.plural.trim() || autoPlural(d.unit));
+  closeUnitDlg(); save(); render(); if (modal) renderModal();
+  toast(was === p.unit ? "Guardado" : `Listo: ${p.name} ahora va por ${p.unit}` + (n ? `. Revisá ${n === 1 ? "la receta que lo usa" : "las " + n + " recetas que lo usan"}` : ""));
+}
 function impBoxHTML(){
   const m = modal.imp || (modal.imp = {url: "", text: "", file: null});
   if (!impOn()) return `<div class="impbox"><b>✨ Cargar desde un link, PDF o foto</b><div class="hint">Funciona en la app publicada en Vercel, entrando con tu usuario.</div></div>`;
@@ -4436,6 +4485,8 @@ document.addEventListener("click", async e => {
   if (modal && modal.more && (!e.target.closest(".rmore") || e.target.closest("[role=menuitem]"))) { modal.more = false; if (!e.target.closest("[role=menuitem]")) renderModal(); }
   if (openMenu && (!e.target.closest(".more") || e.target.closest("[role=menuitem]"))) { openMenu = null; if (!e.target.closest("[role=menuitem]")) render(); else setTimeout(() => { if (!openMenu) render(); }, 0); }
   const t = e.target.closest("button, [data-open]");
+  if (unitDlg) { if (t && t.id === "udGo") return saveUnitDlg(); if ((t && t.id === "udNo") || e.target.id === "unitBack") return closeUnitDlg(); return; }
+  if (t && t.dataset.unitdlg) { if (modal && modal.edit) readDraft(); return openUnitDlg(t.dataset.unitdlg); }
   if (cook) { if (t && cookClick(t)) return; if (t && t.closest(".cook")) return; }
   if (superMode) { if (t && superClick(t)) return; if (t && t.closest(".super")) return; }
   if (t && t.id === "superOpen") { openSuper(); return; }
@@ -4723,6 +4774,8 @@ document.addEventListener("change", e => {
   if (e.target.dataset && e.target.dataset.suq) { const v = Number(String(e.target.value).replace(",", ".")) * (Number(e.target.dataset.mul) || 1); state.boughtQ = state.boughtQ || {}; if (v > 0) state.boughtQ[e.target.dataset.suq] = v; else delete state.boughtQ[e.target.dataset.suq]; save(); setTimeout(() => { if (superMode) renderSuper(); }, 0); return; }
   if (e.target.id === "prevSunSel") { state.prevSun = e.target.value ? {dinner: e.target.value, dinnerSalsa: null} : null; save(); render(); return; }
   const t = e.target;
+  if (unitDlg && t.id === "udU") { unitDlg.unit = t.value; if (!unitDlg.touched) unitDlg.plural = autoPlural(t.value); renderUnitDlg(); $("#udU")?.focus(); return; }
+  if (unitDlg && t.id === "udP") return;
   if (t.dataset.gp && curCalcId()) { const id = curCalcId(), d = (CALC_PARAMS[id].find(x => x[0] === t.dataset.gp) || [])[2], v = Number(String(t.value).replace(",", "."));
     state.calcRules = {...(state.calcRules || {})}; const own = {...(state.calcRules[id] || {})};
     if (!(v >= 0) || t.value === "" || v === d) delete own[t.dataset.gp]; else own[t.dataset.gp] = v;
@@ -4774,7 +4827,7 @@ document.addEventListener("change", e => {
       if (state.products.some(x => x.id !== p.id && x.name.toLowerCase() === v.toLowerCase())) { t.value = p.name; return toast("Ya existe un producto con ese nombre"); }
     }
     if (f === "packSize") { const n = Number(v.replace(",", ".")); p.packSize = n > 0 ? n : null; save(); render(); return; }
-    p[f] = v; if (f === "unit" && (v === "g" || v === "ml")) p.plural = v;
+    p[f] = v; if (f === "unit") p.plural = autoPlural(v);
     save(); render(); return;
   }
   if (t.id === "fileIn" && t.files[0]) {
@@ -4795,12 +4848,14 @@ document.addEventListener("change", e => {
 });
 let notesT = null;
 document.addEventListener("input", e => {
+  if (unitDlg && e.target.id === "udP") { unitDlg.plural = e.target.value; unitDlg.touched = true; const pv = $("#udPrev"); if (pv) pv.textContent = udPreview(); return; }
   if (e.target.id === "prodQ") { prodQ = e.target.value; render(); const i = $("#prodQ"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; }
   const t = e.target;
   if (t.dataset.notes !== undefined) { state.days[+t.dataset.notes].notes = t.value; clearTimeout(notesT); notesT = setTimeout(save, 500); }
   if (t.id === "recSearch") { recFilter.q = t.value; const pos = t.selectionStart; render(); const s = $("#recSearch"); s.focus(); s.setSelectionRange(pos, pos); }
 });
 document.addEventListener("keydown", e => {
+  if (unitDlg) { if (e.key === "Escape") { closeUnitDlg(); return; } if (e.key === "Enter" && e.target.id === "udP") { e.preventDefault(); saveUnitDlg(); return; } return; }
   if (superMode && e.key === "Escape") { closeSuper(); return; }
   if (e.key === "Escape" && !modal && !cook && (openMenu || sheet)) { if (openMenu) { openMenu = null; render(); } else closeSheet(); return; }
   if (cook) {
