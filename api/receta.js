@@ -1,6 +1,7 @@
 // Menú de la Casa: lee una receta desde un link, un PDF, una foto o un texto pegado, y la arma con Claude.
 // POST /api/receta  (header Authorization: Bearer <token de api/cuenta>)
-//   body: {url?, text?, file?: {name, type, data (base64)}, cats, products: [{id,name,shop,unit}], shops, units, punits}
+//   body: {url?, text?, files?: [{name, type, data (base64)}], cats, products: [{id,name,shop,unit}], shops, units, punits}
+//   (files puede traer varias fotos o PDFs de la misma receta; también se acepta file: {...} suelto, como antes)
 //   -> {ok: true, recipe: {...}, source: {kind, title, link}}  |  {ok: false, error, hint?}
 // Variables en Vercel: ANTHROPIC_API_KEY (tu clave de la Claude Console).
 // LIMITE_RECETAS_MES (opcional, 20 si no está): cuántas recetas puede cargar cada casa por mes. El administrador no tiene límite.
@@ -13,7 +14,7 @@ const MODEL = process.env.RECETA_MODEL || "claude-opus-5-5";
 const C = require("./_cuentas");
 const P = require("./_pagos");
 const ALLOW_LOCAL = process.env.RECETA_ALLOW_LOCAL === "1"; // solo para pruebas locales
-const MAX_DL = 25 * 1024 * 1024, MAX_TEXT = 60000;
+const MAX_DL = 25 * 1024 * 1024, MAX_TEXT = 60000, MAX_FILES = 10;
 const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const PREVIEW_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
 
@@ -171,15 +172,23 @@ async function sourceFrom(body){
       : await fromPage(u);
     blocks.push(...s.blocks); kinds.push(s.kind); title = s.title;
   }
-  if (body.file && body.file.data) {
-    const t = String(body.file.type || "").toLowerCase(), data = String(body.file.data).replace(/^data:[^,]*,/, "").replace(/\s/g, "");
-    if (t === "application/pdf") { blocks.push({type: "document", source: {type: "base64", media_type: "application/pdf", data}}); kinds.push("pdf"); }
-    else if (/^image\/(jpeg|png|gif|webp)$/.test(t)) { blocks.push({type: "image", source: {type: "base64", media_type: t, data}}); kinds.push("imagen"); }
-    else throw new Oops("Ese archivo no lo puedo leer. Subí un PDF o una foto (JPG o PNG).");
-    title = title || String(body.file.name || "");
-  }
+  const files = (Array.isArray(body.files) ? body.files : []).concat(body.file ? [body.file] : []).filter(f => f && f.data);
+  if (files.length > MAX_FILES) throw new Oops(`Son demasiados archivos: subí hasta ${MAX_FILES} por receta.`, "", 400);
+  if (files.length > 1) blocks.push({type: "text", text: `Te paso ${files.length} archivos (fotos o PDF) de la MISMA receta, por ejemplo los ingredientes en uno y la preparación en otro. Juntá todo en una sola receta.`});
+  let nImg = 0, nPdf = 0;
+  files.forEach((f, i) => {
+    const t = String(f.type || "").toLowerCase(), data = String(f.data).replace(/^data:[^,]*,/, "").replace(/\s/g, "");
+    const block = t === "application/pdf" ? {type: "document", source: {type: "base64", media_type: "application/pdf", data}}
+      : /^image\/(jpeg|png|gif|webp)$/.test(t) ? {type: "image", source: {type: "base64", media_type: t, data}} : null;
+    if (!block) throw new Oops((files.length > 1 ? `El archivo ${i + 1} no lo puedo leer.` : "Ese archivo no lo puedo leer.") + " Subí un PDF o fotos (JPG o PNG).");
+    if (files.length > 1) blocks.push({type: "text", text: `Archivo ${i + 1} de ${files.length}:`});
+    blocks.push(block); if (block.type === "image") nImg++; else nPdf++;
+  });
+  if (nPdf) kinds.push(nPdf > 1 ? nPdf + " pdf" : "pdf");
+  if (nImg) kinds.push(nImg > 1 ? nImg + " fotos" : "imagen");
+  if (files.length) title = title || String(files[0].name || "");
   if (body.text && String(body.text).trim()) { blocks.push({type: "text", text: "Texto que pegó Gonzalo:\n\n" + clip(String(body.text), MAX_TEXT)}); kinds.push("texto"); }
-  if (!blocks.length) throw new Oops("Pegá un link, subí un PDF o una foto, o pegá el texto de la receta.", "", 400);
+  if (!blocks.length) throw new Oops("Pegá un link, subí un PDF o fotos, o pegá el texto de la receta.", "", 400);
   return {blocks, kind: kinds.join(" + "), title, link};
 }
 
@@ -212,7 +221,8 @@ function schemaFor(body){
   });
 }
 const SYSTEM = `Sos el ayudante de cocina de "Menú de la Casa", la app de menú semanal de una familia de Buenos Aires.
-Te pasan una receta tal como la encontraron (página, posteo, video, PDF, foto o texto) y la pasás al formato de la app.
+Te pasan una receta tal como la encontraron (página, posteo, video, PDF, una o varias fotos, o texto) y la pasás al formato de la app.
+Si te pasan varias fotos o archivos, son partes de la misma receta (por ejemplo, ingredientes en una y pasos en otra): armá una sola receta con todo, sin repetir ingredientes.
 
 Reglas:
 - Escribí en castellano rioplatense, con voseo ("Cortá", "Picá", "Llevá al horno"). Usá los nombres de acá: morrón, choclo, zapallo, manteca, crema de leche, porotos, palta, frutilla, ananá, azúcar impalpable, carne picada, harina 0000, maicena, Royal (polvo de hornear).
