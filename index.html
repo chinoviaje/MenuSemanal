@@ -699,8 +699,8 @@ select,input,textarea{border-radius:10px}
 /* modo claro / oscuro: se elige en cada aparato (por defecto, claro) */
 const THEME_KEY = "menu-casa-tema";
 const PAL_KEY = "menu-casa-paleta";
-const PALETTES = [["tomate", "Tomate", "#B03F27"], ["albahaca", "Albahaca", "#2B6B45"], ["berenjena", "Berenjena", "#6B3E91"], ["azul", "Azul (antes)", "#3D6E9E"]];
-function curPal(){ let p = "tomate"; try { p = localStorage.getItem(PAL_KEY) || "tomate"; } catch(e){} return PALETTES.some(x => x[0] === p) ? p : "tomate"; }
+const PALETTES = [["albahaca", "Albahaca", "#2B6B45"], ["tomate", "Tomate", "#B03F27"], ["berenjena", "Berenjena", "#6B3E91"], ["azul", "Azul (antes)", "#3D6E9E"]];
+function curPal(){ let p = "albahaca"; try { p = localStorage.getItem(PAL_KEY) || "albahaca"; } catch(e){} return PALETTES.some(x => x[0] === p) ? p : "albahaca"; }
 function applyTheme(){ let t = "claro"; try { t = localStorage.getItem(THEME_KEY) || "claro"; } catch(e){}
   if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t === "oscuro" ? "dark" : "light";
   const pl = curPal(); if (pl === "azul") document.documentElement.removeAttribute("data-pal"); else document.documentElement.dataset.pal = pl;
