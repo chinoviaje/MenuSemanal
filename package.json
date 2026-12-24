@@ -3,6 +3,7 @@
   "private": true,
   "description": "Menú de la Casa: la app es index.html; api/ son las funciones de Vercel",
   "engines": { "node": ">=20" },
+  "scripts": { "build": "node scripts/version.js" },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0"
   }

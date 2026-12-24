@@ -426,6 +426,11 @@ header.top .wrap{gap:10px 22px;padding-block:12px}
 .iconbtn.sm{width:28px;height:28px;font-size:.95rem}
 .gear{font-size:1rem;display:grid;place-items:center}.gear[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
 .status{max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top h1{flex-direction:column;align-items:flex-start;gap:1px}
+.ver{border:0;background:none;padding:0;cursor:pointer;font:500 .72rem/1.2 var(--body);letter-spacing:0;color:var(--muted);white-space:nowrap;text-align:left}
+.ver:hover{color:var(--fg)}
+.ver .vs{display:none}
+@media (max-width:640px){.ver{font-size:.66rem}.ver .vl{display:none}.ver .vs{display:inline}}
 .btn{border-radius:999px;padding:9px 16px;font-weight:600}
 .btn.small{padding:6px 12px}
 .btn.primary{box-shadow:none}
@@ -674,7 +679,7 @@ select,input,textarea{border-radius:10px}
 </style>
 
 <header class="top"><div class="wrap">
-  <h1><button class="brand" data-tab="menu">Menú de la Casa</button></h1>
+  <h1><button class="brand" data-tab="menu">Menú de la Casa</button><button class="ver" id="ver" hidden title="Versión de la app y fecha del último release"></button></h1>
   <nav class="tabs" role="tablist" id="tabs" aria-label="Secciones">
     <button role="tab" data-tab="menu" data-nav="menu"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="nl">Semana</span></button>
     <button role="tab" data-tab="compras" data-nav="compras"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg></span><span class="nl">Compras</span></button>
@@ -834,6 +839,25 @@ function migrate(s){
   }
 }
 function setStatus(t){ $("#status").textContent = t; }
+/* Versión y último release: version.json lo escribe scripts/version.js en cada publicación de Vercel. */
+let verInfo = null;
+async function showVersion(){
+  try {
+    const r = await fetch("version.json?t=" + Date.now(), {cache: "no-store"}); if (!r.ok) return;
+    const j = await r.json(); if (!j || !j.v || !j.at) return;
+    const d = new Date(j.at); if (isNaN(d)) return;
+    const f = new Intl.DateTimeFormat("es-AR", {timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false}).formatToParts(d).reduce((o, p) => (o[p.type] = p.value, o), {});
+    const when = `${f.day}/${f.month} ${f.hour}:${f.minute}`;
+    const prueba = j.env && j.env !== "production" ? " · prueba" : "";
+    verInfo = j;
+    const b = $("#ver");
+    b.innerHTML = `<span class="vl">Versión ${esc(j.v)} · último release ${when}</span><span class="vs">v ${esc(j.v)} · release ${when}</span>${prueba}`;
+    b.setAttribute("aria-label", `Versión ${j.v}, último release el ${when}${prueba ? ", versión de prueba" : ""}`);
+    b.hidden = false;
+  } catch (e) {}
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#ver") && verInfo) { e.stopPropagation(); toast(verInfo.msg ? "Último cambio: " + verInfo.msg : "Versión " + verInfo.v); } }, true);
+showVersion();
 function save(){
   state.updatedAt = Date.now();
   const okLocal = lsSet(LS_KEY, JSON.stringify(state));
