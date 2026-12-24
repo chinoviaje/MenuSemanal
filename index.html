@@ -2507,7 +2507,9 @@ function whatsappText(includeDone, ev, people, checkedMap, sid){
   if (fj.length) { lines.push("", "*Fijos de la semana*"); fj.forEach(f => lines.push("• " + f.name + ": " + fijoText(f))); }
   return lines.join("\n");
 }
-const mealName = (d, f) => { const r = recById(d[f]); if (!r) return ""; const s = recById(d[f + "Salsa"]); return r.name + (s && isGuar(s) ? " + " + s.name.charAt(0).toLowerCase() + s.name.slice(1) : ""); };
+/* Con la salsa ya elegida, «Fideos (con la salsa que elijas)» se muestra como «Fideos». */
+const dishLabel = (r, sd) => sd ? r.name.replace(/\s*\(con la salsa que elijas\)/i, "") : r.name;
+const mealName = (d, f) => { const r = recById(d[f]); if (!r) return ""; const s = recById(d[f + "Salsa"]); return dishLabel(r, s) + (s && isGuar(s) ? " + " + s.name.charAt(0).toLowerCase() + s.name.slice(1) : ""); };
 function autoNote(d){
   return [d.vianda ? null : d.lunch, d.dinner].map(id => recById(id)).filter(r => r && r.note).map(r => r.note).join(" · ");
 }
@@ -2751,7 +2753,7 @@ function slotBtn(i, f){
   if (d[f + "Have"]) tags.push(`<span class="tg th">✓ ya lo tengo</span>`);
   if (d[f + "Fz"]) tags.push(`<span class="tg tf">🧊 del freezer</span>`);
   if (f === "dinner" && feedsVianda(i) && r.vianda === false) tags.push(`<span class="tg tw">no va en vianda</span>`);
-  return `<button class="slot" data-meal="${i}:${f}"><span class="sl">${L}</span><span class="sn">${esc(r.name)}${sd ? ` <span class="sg">+ ${esc(sd.name.charAt(0).toLowerCase() + sd.name.slice(1))}</span>` : ""}</span>${tags.length ? `<span class="tgs">${tags.join("")}</span>` : ""}</button>`;
+  return `<button class="slot" data-meal="${i}:${f}"><span class="sl">${L}</span><span class="sn">${esc(dishLabel(r, sd))}${sd ? ` <span class="sg">+ ${esc(sd.name.charAt(0).toLowerCase() + sd.name.slice(1))}</span>` : ""}</span>${tags.length ? `<span class="tgs">${tags.join("")}</span>` : ""}</button>`;
 }
 function viewMenuMeals(sub){
   const empty = weekIsEmpty();
@@ -4341,6 +4343,13 @@ function migrateV5(s){
   } finally { state = prevState; }
 }
 /* recordatorios de la semana */
+// «Hacer la masa: necesita 1 h de leudado» -> «hacer la masa (necesita 1 h de leudado)», para que no queden dos «:» seguidos.
+function remStep(t){
+  t = String(t || "").trim();
+  const k = t.indexOf(": ");
+  if (k > 0 && !t.slice(0, k).includes("(")) t = t.slice(0, k) + " (" + t.slice(k + 2).replace(/[.\s]+$/, "") + ")";
+  return /^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+}
 function weekReminders(){
   const out = DAYS.map(() => []);
   state.days.forEach((d, i) => {
@@ -4354,8 +4363,8 @@ function weekReminders(){
     for (const [f, label] of [["lunch","el almuerzo"],["lunchSalsa","el almuerzo"],["dinner","la cena"],["dinnerSalsa","la cena"]]) {
       if (d.vianda && f.startsWith("lunch")) continue;
       const r = recById(d[f]); if (!r || !r.prev || !r.prev.when) continue;
-      if (r.prev.when === "noche") { const j = (i + 6) % 7; out[j].push({kind: "manana", text: `Para mañana (${label} del ${d.day.toLowerCase()}): ${r.prev.text || "preparar " + r.name}`}); }
-      else out[i].push({kind: "hoy", text: `Temprano, para ${label}: ${r.prev.text || "preparar " + r.name}`});
+      if (r.prev.when === "noche") { const j = (i + 6) % 7; out[j].push({kind: "manana", text: `Para mañana (${label} del ${d.day.toLowerCase()}): ${remStep(r.prev.text || "preparar " + r.name)}`}); }
+      else out[i].push({kind: "hoy", text: `Temprano, para ${label}: ${remStep(r.prev.text || "preparar " + r.name)}`});
     }
   });
   return out;
@@ -4480,7 +4489,7 @@ function planDocHTML(){
     if (f === "lunch" && d.vianda) { const pv = viandaSrc(i), r = recById(pv.dinner); return r ? `<span class="vi">Vianda:</span> ${esc(mealName(pv, "dinner"))}${i === 0 ? " <span class=\"mu\">(del domingo)</span>" : ""}` : `<span class="vi">Vianda</span>`; }
     const r = recById(d[f]), sd = recById(d[f + "Salsa"]); if (!r && !sd) return `<span class="mu">—</span>`;
     const tags = [f === "dinner" && feedsVianda(i) ? `🍱 se cocina para ${slotPeople(i, f)}` : "", d[f + "Fz"] ? "🧊 del freezer" : "", d[f + "Have"] ? "✓ ya lo tenés" : ""].filter(Boolean);
-    return `${r ? esc(r.name) + R(r.id) : ""}${sd ? `${r ? " con " : ""}${esc(r ? sd.name.charAt(0).toLowerCase() + sd.name.slice(1) : sd.name)}${R(sd.id)}` : ""}${tags.length ? `<div class="tg">${tags.join(" · ")}</div>` : ""}${d.notes && f === "dinner" ? `<div class="nt">✎ ${esc(d.notes)}</div>` : ""}`; };
+    return `${r ? esc(dishLabel(r, sd)) + R(r.id) : ""}${sd ? `${r ? " con " : ""}${esc(r ? sd.name.charAt(0).toLowerCase() + sd.name.slice(1) : sd.name)}${R(sd.id)}` : ""}${tags.length ? `<div class="tg">${tags.join(" · ")}</div>` : ""}${d.notes && f === "dinner" ? `<div class="nt">✎ ${esc(d.notes)}</div>` : ""}`; };
   const rem = weekReminders().flatMap((l, i) => l.map(x => `<li><b>${DAYS[i]}:</b> ${esc(x.text)}</li>`));
   const preps = state.preps.map(recById).filter(Boolean);
   const fzUse = state.days.flatMap((d, i) => ["lunch", "dinner"].filter(f => d[f + "Fz"] && recById(d[f]) && !(f === "lunch" && d.vianda)).map(f => `<li>${DAYS[i]}: ${esc(recById(d[f]).name)} (${slotPeople(i, f)} porc.)</li>`));
