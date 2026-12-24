@@ -4662,18 +4662,31 @@ let toastT = null;
 function toast(t){ $("#toastRoot").innerHTML = `<div class="toast" role="status">${esc(t)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => $("#toastRoot").innerHTML = "", 2400); }
 
 /* ---------- eventos ---------- */
+/* Un clic cierra una ventana por el fondo solo si el mouse (o el dedo) bajó Y subió sobre el fondo,
+   y no sobre su barra de desplazamiento. Si se aprieta adentro (por ejemplo al seleccionar texto)
+   y se suelta afuera, el navegador manda el clic al fondo: eso cerraba el editor de recetas. */
+let downOn = null;
+document.addEventListener("pointerdown", e => { downOn = e.target; }, true);
+function backClick(e, id){
+  const b = e.target;
+  if (b.id !== id || downOn !== b) return false;
+  const r = b.getBoundingClientRect();
+  if (e.clientX >= r.left + b.clientWidth || e.clientY >= r.top + b.clientHeight) return false; // barra de desplazamiento
+  return true;
+}
+function editGuard(){ toast("Estás editando: tocá Guardar o Cancelar"); }
 document.addEventListener("click", async e => {
   if (calcMenu && !e.target.closest(".calcmenu")) { calcMenu = false; render(); }
   if (e.target.closest("#bmLink")) { e.preventDefault(); toast("Arrastralo a la barra de favoritos (no se toca acá)"); return; }
   if (modal && modal.more && (!e.target.closest(".rmore") || e.target.closest("[role=menuitem]"))) { modal.more = false; if (!e.target.closest("[role=menuitem]")) renderModal(); }
   if (openMenu && (!e.target.closest(".more") || e.target.closest("[role=menuitem]"))) { openMenu = null; if (!e.target.closest("[role=menuitem]")) render(); else setTimeout(() => { if (!openMenu) render(); }, 0); }
   const t = e.target.closest("button, [data-open]");
-  if (unitDlg) { if (t && t.id === "udGo") return saveUnitDlg(); if ((t && t.id === "udNo") || e.target.id === "unitBack") return closeUnitDlg(); return; }
+  if (unitDlg) { if (t && t.id === "udGo") return saveUnitDlg(); if ((t && t.id === "udNo") || backClick(e, "unitBack")) return closeUnitDlg(); return; }
   if (t && t.dataset.unitdlg) { if (modal && modal.edit) readDraft(); return openUnitDlg(t.dataset.unitdlg); }
   if (cook) { if (t && cookClick(t)) return; if (t && t.closest(".cook")) return; }
   if (superMode) { if (t && superClick(t)) return; if (t && t.closest(".super")) return; }
   if (t && t.id === "superOpen") { openSuper(); return; }
-  if (!t) { if (e.target.id === "calcBackdrop") closeCalc(); else if (e.target.id === "backdrop") closeModal(); else if (e.target.id === "sheetBack") closeSheet(); return; }
+  if (!t) { if (backClick(e, "calcBackdrop")) closeCalc(); else if (backClick(e, "backdrop")) { if (modal && modal.edit) editGuard(); else closeModal(); } else if (backClick(e, "sheetBack")) closeSheet(); return; }
   if (t.id === "weekMore" || t.id === "shopMore" || t.id === "recMore" || t.id === "spMore") { const k = {weekMore: "week", shopMore: "shop", recMore: "rec", spMore: "sp"}[t.id]; openMenu = openMenu === k ? null : k; return render(); }
   if (t.id === "recFilt") { recSheet = true; return renderSheet(); }
   if (t.id === "sheetClose2") return closeSheet();
@@ -5058,7 +5071,7 @@ document.addEventListener("keydown", e => {
   }
   if (e.key === "Escape" && calcMenu) { calcMenu = false; render(); return; }
   if (e.key === "Escape" && (calc || asado || gcalc)) { closeCalc(); return; }
-  if (e.key === "Escape" && modal) closeModal();
+  if (e.key === "Escape" && modal) { if (modal.edit) editGuard(); else closeModal(); }
   if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("rcard")) { e.preventDefault(); openRecipe(e.target.dataset.open); }
   if (e.key === "Enter" && e.target.id === "saveName") $("#doSave").click();
   if (e.key === "Enter" && e.target.id === "catNew") $("#catAdd").click();
