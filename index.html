@@ -636,6 +636,27 @@ select,input,textarea{border-radius:10px}
 .rfin{padding:0 2px 12px}
 .moreopts{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .moreopts > summary{cursor:pointer}
+/* listas de la receta en el editor: pasos, antes de empezar, para servir, tips, horarios */
+.ledsec{display:grid;gap:6px}
+.ledsec h3{margin:0}
+.led{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.led-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:start;border-radius:10px}
+.led-row.tl{grid-template-columns:30px 96px minmax(0,1fr) auto}
+.led-n{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:grid;place-items:center;font-size:.85rem;margin-top:5px}
+.led-n.dot{background:transparent;color:var(--muted);font-size:1.3rem}
+.led-row textarea{resize:none;overflow:hidden;min-height:40px;line-height:1.4}
+.led-btns{display:flex;gap:4px;margin-top:2px}
+.led-btns button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;font-size:1rem;line-height:1;padding:0}
+.led-btns button:disabled{opacity:.3;cursor:default}
+.led-btns button[data-led=rm]{color:var(--warn)}
+.led-row.flash{animation:ledflash .7s}
+@keyframes ledflash{from{background:var(--accent-soft)}to{background:transparent}}
+.led-foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tll{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tll li{display:grid;grid-template-columns:minmax(70px,auto) 1fr;gap:10px}
+.tll b{font-variant-numeric:tabular-nums;color:var(--accent)}
+.modal > .head.edhead{position:sticky;top:-16px;z-index:3;background:var(--surface);margin:-18px -18px 0;padding:14px 18px 12px;border-radius:14px 14px 0 0;border-bottom:1px solid var(--line)}
+@media (max-width:640px){.led-row,.led-row.tl{grid-template-columns:30px minmax(0,1fr)}.led-btns{grid-column:2;justify-content:flex-end;margin-top:-2px}.led-row.tl .led-when{grid-column:2;max-width:150px}.led-row.tl textarea{grid-column:2}}
 .moregrid{display:grid;gap:12px;margin-top:12px}
 @media (max-width:760px){
   .backdrop.rv{padding:0;align-items:flex-start} /* la ficha crece con su contenido: así el fondo blanco llega hasta el final al deslizar */
@@ -3269,7 +3290,7 @@ let openPeople = null;
 let openSide = null, openVn = 0, tplOpen = false, superMode = null;
 function openRecipe(id, edit=false){
   const r = id ? recById(id) : null;
-  modal = {id, vn: openVn, side: openSide && r && !isSide(r) ? openSide : null, edit: edit || !r, people: openPeople || (r && (r.cat === "Base" || isMP(r)) ? serves(r) : state.comensales), draft: r ? clone(r) : {id:null, cat:"Pollo", name:"", rows:[{q:null,u:"",name:"",p:null},{q:null,u:"",name:"",p:null},{q:null,u:"",name:"",p:null}], prep:"", tTotal:null, tActive:null, tNote:"", prev:{when:"",text:""}, tags:[], note:"", link:"", fav:true, serves:3, before:"", serve:"", timeline:"", tips:""}, confirmDel:false, error:""};
+  modal = {id, vn: openVn, side: openSide && r && !isSide(r) ? openSide : null, edit: edit || !r, people: openPeople || (r && (r.cat === "Base" || isMP(r)) ? serves(r) : state.comensales), draft: r ? clone(r) : {id:null, cat:"", name:"", rows:[{q:null,u:"",name:"",p:null},{q:null,u:"",name:"",p:null},{q:null,u:"",name:"",p:null}], prep:"", tTotal:null, tActive:null, tNote:"", prev:{when:"",text:""}, tags:[], note:"", link:"", fav:false, serves:3, before:"", serve:"", timeline:"", tips:""}, confirmDel:false, error:""};
   openPeople = null; openSide = null; openVn = 0;
   renderModal();
 }
@@ -3328,13 +3349,13 @@ function renderModal(){
         <div class="rcol">${d.before ? `<h3 class="rsec">Antes de empezar</h3><div class="rtext">${esc(d.before)}</div>` : ""}
           <h3 class="rsec${steps.length ? " rsecx" : ""}">Preparación${steps.length ? `<button class="linkbtn" data-cookgo="1">👩‍🍳 Ver en tarjetas</button>` : ""}</h3>${steps.length ? `<ol class="stepl">${steps.map((x, k) => `<li><span>${k + 1}</span><div>${esc(x)}</div></li>`).join("")}</ol>` : `<p class="hint">—</p>`}
           ${d.serve ? `<h3 class="rsec">Para terminar y servir</h3><div class="rtext">${esc(d.serve)}</div>` : ""}
-          <div class="rfolds">${fold("Línea de tiempo", d.timeline ? `<div class="rtext">${esc(d.timeline)}</div>` : "")}${fold("Tips", d.tips ? `<div class="rtext">${esc(d.tips)}</div>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz ? (d.fz.can === false ? "no conviene" : fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses")) : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
+          <div class="rfolds">${fold("Horarios", d.timeline ? `<ul class="tll">${ledItems("timeline", d.timeline).map(x => `<li><b>${esc(x.w ? normWhen(x.w) : "")}</b><span>${esc(x.t)}</span></li>`).join("")}</ul>` : "", false, d.timeline ? "qué va a cada hora" : "")}${fold("Tips", d.tips ? `<div class="rtext">${esc(d.tips)}</div>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz ? (d.fz.can === false ? "no conviene" : fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses")) : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
   } else {
-    body = `<div class="head"><h2>${d.id ? "Editar receta" : "Nueva receta"}</h2><button class="btn small" id="mCancel">Cancelar</button><button class="btn small primary" id="mSave">Guardar</button></div>
+    body = `<div class="head edhead"><h2>${d.id ? "Editar receta" : "Nueva receta"}</h2><button class="btn small" id="mCancel">Cancelar</button><button class="btn small primary" id="mSave">Guardar</button></div>
       ${modal.error ? `<div class="err">${esc(modal.error)}</div>` : ""}
       ${!d.id ? impBoxHTML() : ""}
       <div class="grid3"><label class="f">Nombre<input id="fName" value="${esc(d.name)}"></label>
-        <label class="f">Categoría<select id="fCat">${allCats().map(c => `<option${c === d.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}<option value="__new"${d.cat === "__new" ? " selected" : ""}>+ Nueva categoría…</option></select>
+        <label class="f">Categoría<select id="fCat">${d.cat ? "" : `<option value="" selected>Elegí…</option>`}${allCats().map(c => `<option${c === d.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}<option value="__new"${d.cat === "__new" ? " selected" : ""}>+ Nueva categoría…</option></select>
           ${d.cat === "__new" ? `<input id="fNewCat" placeholder="Nombre, ej.: Tartas" value="${esc(d.newCat || "")}" style="margin-top:6px">` : ""}</label>
         <label class="f">Rinde (porciones)<input id="fServes" type="number" min="1" step="1" value="${serves(d)}"></label></div>
       <div class="grid3"><label class="f">Tiempo total (minutos)<input id="fTT" type="number" min="0" step="5" value="${d.tTotal || ""}" placeholder="ej.: 45"></label>
@@ -3358,8 +3379,8 @@ function renderModal(){
         ${d.rows.some(x => x.auto && x.p) ? `<div class="hint" style="margin-top:6px">🛒 Elegí solo qué comprar para: ${esc(d.rows.filter(x => x.auto && x.p).map(x => x.name).join(", "))}. Revisalo en «Para comprar».</div>` : ""}
         <div class="hint" style="margin-top:8px">Así se lee:</div><div class="pre">${esc(d.rows.filter(x => x.name || x.p).map(x => "• " + rowText(x, 1)).join("\n")) || "—"}</div>
         ${d.ingOld ? `<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Ver el texto de ingredientes como estaba antes del cambio</summary><div class="pre">${esc(d.ingOld)}</div><button class="btn small" id="dropOld" style="margin-top:6px">Ya lo revisé, no lo muestres más</button></details>` : ""}</div>
-      <label class="f">Preparación<textarea id="fPrep" rows="8">${esc(d.prep)}</textarea></label>
-      <details class="moreopts"><summary><b>Más opciones</b> <span class="hint">nota, etiquetas, vianda, meal prep, freezer, molde, guarniciones…</span></summary><div class="moregrid">
+      ${ledSecHTML("prep", d.prep)}
+      <details class="moreopts" data-dk="more"><summary><b>Más opciones</b> <span class="hint">nota, etiquetas, vianda, meal prep, freezer, molde, guarniciones…</span></summary><div class="moregrid">
       <label class="f">Nota para Semana<input id="fNote" value="${esc(d.note)}" placeholder="Ej.: dejar en remojo la noche anterior"></label>
       <div><h3 style="margin-bottom:6px">Etiquetas</h3><div class="tagpick">${state.tags.map(t => `<button class="chip tagchip" data-tagtoggle="${esc(t)}" aria-pressed="${(d.tags || []).includes(t)}">${esc(t)}</button>`).join("")}
         <input id="fTagNew" placeholder="+ nueva etiqueta" style="max-width:170px"><button class="btn small" id="addTag">Agregar</button></div></div>
@@ -3373,13 +3394,10 @@ function renderModal(){
       <label class="f">Lleva también la receta de <span class="hint" style="font-weight:400">(ej.: la masa de una tarta; se suma a las compras ajustada al molde)</span><select id="fPart"><option value="">— nada más —</option>${state.recipes.filter(x => x.id !== d.id).sort((a, b) => (!!b.mold - !!a.mold) || a.name.localeCompare(b.name, "es")).map(x => `<option value="${x.id}"${(d.parts || [])[0] && d.parts[0].rid === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
       ${isSide(d) ? "" : `<div class="f"><span>Guarniciones que van bien <span class="hint" style="font-weight:400">(aparecen primero al elegir en Semana, y «Armame la semana» elige una)</span></span><div class="chips" style="margin-top:6px">${state.recipes.filter(isGuar).sort((a, b) => a.name.localeCompare(b.name, "es")).map(g => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="fSide" value="${g.id}" style="width:auto"${(d.sides || []).includes(g.id) ? " checked" : ""}> ${esc(g.name)}</label>`).join("") || `<span class="hint">Todavía no hay recetas con categoría Guarnición.</span>`}</div></div>`}
       <div class="hint">Categoría Guarnición, Salsa o Base: aparece en el desplegable de guarnición / salsa de cada comida. Cualquier otra: en el de platos.</div>
-      <details${d.before || d.serve || d.timeline || d.tips || serves(d) > 6 ? " open" : ""}><summary class="hint" style="cursor:pointer;font-weight:600">Secciones extra (para recetas especiales)</summary>
-        <div class="grid2" style="margin-top:8px"><label class="f">Antes de empezar<textarea id="fBefore" rows="4">${esc(d.before || "")}</textarea></label>
-        <label class="f">Para terminar y servir<textarea id="fServe" rows="4">${esc(d.serve || "")}</textarea></label>
-        <label class="f">Línea de tiempo<textarea id="fTimeline" rows="4">${esc(d.timeline || "")}</textarea></label>
-        <label class="f">Tips<textarea id="fTips" rows="4">${esc(d.tips || "")}</textarea></label></div></details>
+      <details data-dk="extra"${d.before || d.serve || d.timeline || d.tips ? " open" : ""}><summary class="hint" style="cursor:pointer;font-weight:600">Secciones extra: antes de empezar, para servir, horarios y tips</summary>
+        <div style="display:grid;gap:16px;margin-top:10px">${ledSecHTML("before", d.before)}${ledSecHTML("serve", d.serve)}${ledSecHTML("timeline", d.timeline)}${ledSecHTML("tips", d.tips)}</div></details>
       <div class="mpform" id="mpForm"${d.mp ? "" : ` style="display:none"`}><span class="hint" style="font-weight:600">🥫 Cada tanda rinde</span><input id="fMpQ" type="number" min="0.5" step="0.5" value="${d.mp ? mpQ(d) : ""}" placeholder="6" aria-label="Cantidad"><input id="fMpU" list="mpUnits" value="${esc((d.mp && d.mp.u) || "")}" placeholder="frascos, cubitos, porciones…" aria-label="Unidad"><datalist id="mpUnits"><option value="frascos"><option value="cubitos"><option value="porciones"><option value="potes"><option value="litros"><option value="bolsitas"></datalist><span class="hint">Avisar cuando queden</span><input id="fMpMin" type="number" min="0" step="1" value="${d.mp && d.mp.min ? d.mp.min : ""}" placeholder="${d.mp ? mpMin(d) : 2}" aria-label="Mínimo"><span class="hint">o menos</span></div>
-      <details${d.fz ? " open" : ""}><summary class="hint" style="cursor:pointer;font-weight:600">🧊 Ficha de freezer</summary>
+      <details data-dk="fz"${d.fz ? " open" : ""}><summary class="hint" style="cursor:pointer;font-weight:600">🧊 Ficha de freezer</summary>
         <div class="fzform"><label class="vchk"><input type="checkbox" id="fFzCan"${!d.fz || d.fz.can !== false ? " checked" : ""}> Se puede congelar</label>
         <label class="f">Dura (meses)<input id="fFzM" type="number" min="1" max="12" step="1" value="${d.fz && d.fz.m ? d.fz.m : ""}" placeholder="3"></label>
         <label class="f">Cómo descongelar<select id="fFzThaw"><option value="">—</option>${Object.entries(THAW).map(([k, v]) => `<option value="${k}"${d.fz && d.fz.thaw === k ? " selected" : ""}>${v.charAt(0).toUpperCase() + v.slice(1)}</option>`).join("")}</select></label>
@@ -3391,18 +3409,106 @@ function renderModal(){
         ? `<div class="confirm"><span>¿Borrar «${esc(d.name)}»? ${recipeUseCount(d.id) || recipeEvents(d.id).length ? "También se quita de Semana y de las comidas especiales." : ""}</span><button class="btn small danger" id="mDelYes">Sí, borrar</button><button class="btn small" id="mDelNo">No</button></div>`
         : `<div><button class="btn small danger" id="mDel">Borrar receta</button></div>`) : ""}`;
   }
-  root.innerHTML = `<div class="backdrop${modal.edit ? "" : " rv"}" id="backdrop"><div class="modal${modal.edit ? "" : " rview"}" role="dialog" aria-modal="true" aria-label="${esc(d.name || "Receta")}">${body}</div></div>`;
+  const prevBd = root.querySelector("#backdrop"), same = prevBd && prevBd.dataset.mode === (modal.edit ? "edit" : "view") && prevBd.dataset.rid === String(d.id || "");
+  const keepTop = same ? prevBd.scrollTop : null, dOpen = same ? [...prevBd.querySelectorAll("details[data-dk]")].map(x => [x.dataset.dk, x.open]) : [];
+  root.innerHTML = `<div class="backdrop${modal.edit ? "" : " rv"}" id="backdrop" data-mode="${modal.edit ? "edit" : "view"}" data-rid="${esc(String(d.id || ""))}"><div class="modal${modal.edit ? "" : " rview"}" role="dialog" aria-modal="true" aria-label="${esc(d.name || "Receta")}">${body}</div></div>`;
+  if (same) { for (const [k, o] of dOpen) { const el = root.querySelector(`details[data-dk="${k}"]`); if (el) el.open = o; } root.querySelector("#backdrop").scrollTop = keepTop; }
+  if (modal.edit) { root.querySelectorAll(".led-t").forEach(ledGrow); if (modal.error && modal.error !== modal.errShown) root.querySelector(".err")?.scrollIntoView({block: "center"}); }
+  modal.errShown = modal.error;
+}
+/* ---------- listas de la receta en el editor: cada paso (o tip, u horario) es una fila con su número ---------- */
+const LED = {
+  prep: {title: "Preparación", num: true, ph: "Qué hay que hacer en este paso", add: "+ Agregar paso", word: "paso", min1: true},
+  before: {title: "Antes de empezar", hint: "Lo que conviene dejar listo antes de prender el fuego.", ph: "ej.: sacar la carne de la heladera", add: "+ Agregar", word: "cosa"},
+  serve: {title: "Para terminar y servir", num: true, ph: "ej.: servir con verdeo picado", add: "+ Agregar paso", word: "paso"},
+  timeline: {title: "Horarios", tl: true, hint: "Para recetas largas, como un locro: cuánto tiempo después de arrancar va cada cosa (0:00 prender el fuego, 1:30 sumar la carne). Al cocinar, tocás «Arrancar» y la app te avisa en cada horario. También vale algo como «La noche anterior».", ph: "Qué hacer en ese momento", add: "+ Agregar horario", word: "horario"},
+  tips: {title: "Tips", ph: "ej.: al día siguiente queda mejor", add: "+ Agregar tip", word: "tip"}
+};
+function tlSplit(t){ const m = t.match(/^(.{1,28}?)\s*(?:·|\||\t| - )\s*(.+)$/) || t.match(/^(\d{1,2}:\d{2}(?:\s*a\s*\d{1,2}:\d{2})?|[^:]{0,22}(?:noche|antes|día|víspera)[^:]{0,12}):\s*(.+)$/i); return m ? {w: m[1].trim(), t: m[2].trim()} : {w: "", t}; }
+/* «1 h», «1h30», «90 min», «1.30», «2» → 1:00, 1:30, 1:30, 1:30, 2:00 (para que el modo cocina pueda avisar) */
+function normWhen(w){
+  w = String(w || "").trim().replace(/\s+/g, " "); let m;
+  const hm = (h, mi) => { h = Number(h) + Math.floor(Number(mi) / 60); return h + ":" + String(Number(mi) % 60).padStart(2, "0"); };
+  if ((m = w.match(/^(\d{1,2})\s*(?:h|hs|hora|horas)\.?\s*(?:y\s*)?(?:(\d{1,2})\s*(?:m|min|minutos?)?)?$/i))) return hm(m[1], m[2] || 0);
+  if ((m = w.match(/^(\d{1,3})\s*(?:m|min|minutos?)\.?$/i))) return hm(0, m[1]);
+  if ((m = w.match(/^(\d{1,2})[.,h](\d{2})$/i))) return hm(m[1], m[2]);
+  if ((m = w.match(/^(\d{1,3})$/))) return Number(m[1]) <= 12 ? m[1] + ":00" : hm(0, m[1]);
+  return w;
+}
+const ledItems = (k, s) => linesOf(s).map(stripBullet).filter(Boolean).map(t => LED[k].tl ? tlSplit(t) : {w: "", t});
+function ledText(k, items){
+  const c = LED[k], xs = items.map(x => ({w: (x.w || "").trim(), t: (x.t || "").replace(/\s*\n\s*/g, " ").trim()})).filter(x => x.t || x.w);
+  return xs.map((x, i) => c.tl ? (x.w && x.t ? normWhen(x.w) + " · " + x.t : x.t || normWhen(x.w)) : (c.num ? (i + 1) + ". " : "• ") + x.t).join("\n");
+}
+function ledRowHTML(k, x, i, n){
+  const c = LED[k];
+  return `<li class="led-row${c.tl ? " tl" : ""}" data-ledi="${i}"><span class="led-n${c.num ? "" : " dot"}" aria-hidden="true">${c.num ? i + 1 : c.tl ? "🕒" : "•"}</span>
+    ${c.tl ? `<input class="led-when" value="${esc(x.w || "")}" placeholder="ej.: 1:30" aria-label="Cuándo (${c.word} ${i + 1})">` : ""}<textarea class="led-t" rows="1" placeholder="${esc(c.ph)}" aria-label="${cap(c.word)} ${i + 1}">${esc(x.t || "")}</textarea>
+    <div class="led-btns"><button type="button" data-led="up" aria-label="Subir ${c.word} ${i + 1}" title="Subir"${i === 0 ? " disabled" : ""}>↑</button><button type="button" data-led="down" aria-label="Bajar ${c.word} ${i + 1}" title="Bajar"${i === n - 1 ? " disabled" : ""}>↓</button><button type="button" data-led="ins" aria-label="Agregar ${c.word} abajo del ${i + 1}" title="Agregar abajo">+</button><button type="button" data-led="rm" aria-label="Borrar ${c.word} ${i + 1}" title="Borrar">✕</button></div></li>`;
+}
+function ledSecHTML(k, s){
+  const c = LED[k], xs = ledItems(k, s); if (c.min1 && !xs.length) xs.push({w: "", t: ""});
+  return `<div class="ledsec" data-led-key="${k}"><h3>${c.title}</h3>${c.hint ? `<div class="hint">${esc(c.hint)}</div>` : ""}
+    <ol class="led">${xs.map((x, i) => ledRowHTML(k, x, i, xs.length)).join("")}</ol>
+    <div class="led-foot"><button type="button" class="btn small" data-ledadd="${k}">${c.add}</button>${k === "prep" ? `<span class="hint">Con Enter pasás a un paso nuevo. Para meter uno en el medio, tocá + en el paso de arriba.</span>` : ""}</div></div>`;
+}
+const ledCollect = box => [...box.querySelectorAll(".led-row")].map(r => ({w: r.querySelector(".led-when") ? r.querySelector(".led-when").value : "", t: r.querySelector(".led-t").value}));
+function ledGrow(ta){ ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; }
+let ledUndo = null;
+function ledRender(box, items, focus){
+  const k = box.dataset.ledKey, ol = box.querySelector(".led");
+  ol.innerHTML = items.map((x, i) => ledRowHTML(k, x, i, items.length)).join("");
+  ol.querySelectorAll(".led-t").forEach(ledGrow);
+  if (modal && modal.draft) modal.draft[k] = ledText(k, items);
+  if (!focus) return;
+  const row = ol.children[focus.i]; if (!row) return;
+  if (focus.flash) { row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 700); }
+  let el = focus.btn ? row.querySelector(`[data-led="${focus.btn}"]`) : focus.when ? row.querySelector(".led-when") : row.querySelector(".led-t");
+  if (el && el.disabled) el = row.querySelector(`[data-led="${focus.btn === "up" ? "down" : "up"}"]`);
+  if (!el) return;
+  el.focus({preventScroll: true}); row.scrollIntoView({block: "nearest"});
+  if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") { const p = focus.caret === 0 ? 0 : el.value.length; el.setSelectionRange(p, p); }
+}
+function ledAction(btn){
+  const box = btn.closest("[data-led-key]"); if (!box) return;
+  const k = box.dataset.ledKey, c = LED[k], items = ledCollect(box);
+  if (btn.dataset.ledadd) { items.push({w: "", t: ""}); return ledRender(box, items, {i: items.length - 1, when: !!c.tl}); }
+  const i = Number(btn.closest(".led-row").dataset.ledi), a = btn.dataset.led;
+  if (a === "up" && i > 0) { [items[i - 1], items[i]] = [items[i], items[i - 1]]; return ledRender(box, items, {i: i - 1, btn: "up", flash: true}); }
+  if (a === "down" && i < items.length - 1) { [items[i + 1], items[i]] = [items[i], items[i + 1]]; return ledRender(box, items, {i: i + 1, btn: "down", flash: true}); }
+  if (a === "ins") { items.splice(i + 1, 0, {w: "", t: ""}); return ledRender(box, items, {i: i + 1, when: !!c.tl}); }
+  if (a === "rm") {
+    const [gone] = items.splice(i, 1); if (c.min1 && !items.length) items.push({w: "", t: ""});
+    ledRender(box, items, items.length ? {i: Math.min(i, items.length - 1)} : null);
+    if ((gone.t || gone.w || "").trim()) { ledUndo = {k, i, x: gone};
+      $("#toastRoot").innerHTML = `<div class="toast" role="status">Se borró${(gone.t || "").trim() ? ": «" + esc(gone.t.trim().slice(0, 28)) + (gone.t.trim().length > 28 ? "…" : "") + "»" : ""} <button class="btn small" id="ledUndo" style="margin-left:8px">Deshacer</button></div>`; clearTimeout(toastT); toastT = setTimeout(() => { $("#toastRoot").innerHTML = ""; ledUndo = null; }, 6000); }
+  }
+}
+function ledUndoDo(){
+  const u = ledUndo; ledUndo = null; $("#toastRoot").innerHTML = ""; if (!u || !modal || !modal.edit) return;
+  const box = document.querySelector(`[data-led-key="${u.k}"]`); if (!box) return;
+  let items = ledCollect(box); if (LED[u.k].min1 && items.length === 1 && !items[0].t.trim()) items = [];
+  items.splice(Math.min(u.i, items.length), 0, u.x); ledRender(box, items, {i: Math.min(u.i, items.length - 1), flash: true});
+}
+/* pegar varias líneas (o un Enter que el teclado del celu no avisó) arma un paso por línea */
+function ledSplitInput(ta){
+  if (!/\n/.test(ta.value)) return false;
+  const box = ta.closest("[data-led-key]"), i = Number(ta.closest(".led-row").dataset.ledi), items = ledCollect(box);
+  const parts = ta.value.split(/\n/).map((x, j) => j === 0 ? x : stripBullet(x)); const first = stripBullet(parts[0]) || parts[0].trim();
+  const rest = parts.slice(1).map(x => x.trim()).filter((x, j, arr) => x || j === arr.length - 1);
+  items[i].t = first; items.splice(i + 1, 0, ...rest.map(t => ({w: "", t})));
+  ledRender(box, items, {i: i + rest.length, caret: rest.length && !rest[rest.length - 1] ? 0 : undefined}); return true;
 }
 function readDraft(){
   impRead();
   const d = modal.draft;
   const v = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
-  if (v("fName") !== undefined) { d.name = v("fName").trim(); d.cat = v("fCat"); if (v("fNewCat") !== undefined) d.newCat = v("fNewCat"); d.note = v("fNote"); d.prep = v("fPrep");
+  if (v("fName") !== undefined) { d.name = v("fName").trim(); d.cat = v("fCat"); if (v("fNewCat") !== undefined) d.newCat = v("fNewCat"); d.note = v("fNote");
     const num = x => x === "" || x === undefined ? null : Math.max(0, Number(x)) || null;
     d.tTotal = num(v("fTT")); d.tActive = num(v("fTA")); d.tNote = (v("fTN") || "").trim().replace(/^\+\s*/, "");
     d.prev = {when: v("fPW") || "", text: (v("fPT") || "").trim()}; d.link = v("fLink").trim(); d.fav = !!document.getElementById("fFav")?.checked; if (document.getElementById("fMp")) { if (document.getElementById("fMp").checked) d.mp = {q: Number(v("fMpQ")) || serves(d), u: (v("fMpU") || "porciones").trim(), ...(Number(v("fMpMin")) > 0 ? {min: Number(v("fMpMin"))} : {})}; else delete d.mp; }
     if (document.getElementById("fVianda")) d.vianda = document.getElementById("fVianda").checked; if (document.querySelector(".fSide")) d.sides = [...document.querySelectorAll(".fSide:checked")].map(x => x.value); { const pr = v("fPart"); d.parts = pr ? [{rid: pr, label: /masa/i.test((recById(pr) || {}).name || "") ? "Masa" : (recById(pr) || {}).name}] : []; } { const mf = v("fMoldF"), mx = Number(v("fMoldX")), my = Number(v("fMoldY")); d.mold = mf && mx > 0 ? {f: mf, x: mx, y: mf === "rect" ? (my || mx) : null} : null; } d.special = !!document.getElementById("fSpec")?.checked; if (d.special) spOf(d);
-    d.serves = Math.max(1, Math.round(Number(v("fServes")) || 3)); d.before = v("fBefore") || ""; d.serve = v("fServe") || ""; d.timeline = v("fTimeline") || ""; d.tips = v("fTips") || "";
+    d.serves = Math.max(1, Math.round(Number(v("fServes")) || 3)); for (const k of Object.keys(LED)) { const box = document.querySelector(`[data-led-key="${k}"]`); if (box) d[k] = ledText(k, ledCollect(box)); }
     if (document.getElementById("fFzCan")) { const can = document.getElementById("fFzCan").checked, m = Math.round(Number(v("fFzM")) || 0), th = v("fFzThaw") || "", re = (v("fFzRe") || "").trim(), nt = (v("fFzNote") || "").trim();
       d.fz = (!can || m || th || re || nt || d.fz) ? {can, m: m || null, thaw: th, re, note: nt} : undefined; if (!d.fz) delete d.fz; } }
   (d.rows || []).forEach((x, k) => {
@@ -3618,6 +3724,7 @@ function saveRecipe(){
   readDraft();
   const d = modal.draft;
   if (!d.name) { modal.error = "Poné un nombre."; return renderModal(); }
+  if (!d.cat) { modal.error = "Elegí una categoría (Pollo, Pastas, Salsa…)."; return renderModal(); }
   if (d.cat === "__new") {
     const nc = (d.newCat || "").trim();
     if (!nc) { modal.error = "Escribí el nombre de la categoría nueva."; return renderModal(); }
@@ -4095,7 +4202,7 @@ function pdfRecipeTemplate(k, r, people, sid){
   // línea de tiempo
   const tl2 = linesOf(r.timeline).map(stripBullet).map(t => { const m = t.match(/^(.{1,28}?)\s*(?:·|\||\t|:\s| - )\s*(.+)$/); return m ? [m[1], m[2]] : ["", t]; });
   if (tl2.length) {
-    bar("Línea de tiempo resumida");
+    bar("Horarios (desde que arrancás)");
     doc.autoTable({...tableBase, startY: y, head: [["Tiempo","Acción"]], body: tl2.map(([a, b]) => [L1(a), L1(b)]),
       columnStyles:{0:{cellWidth:32, fontStyle:"bold", textColor:TPL.BROWN}}});
     y = doc.lastAutoTable.finalY + 4;
@@ -4699,7 +4806,7 @@ function nextTimelineText(r){
   if (!cook.clockStart) return "";
   const el = (Date.now() - cook.clockStart) / 60000;
   const nx = parseTimeline(r).find(it => it.at > el);
-  return nx ? `En ${fmtMin(Math.ceil(nx.at - el)) || "1 min"}: ${nx.text}` : "Ya pasaste todos los momentos de la línea de tiempo.";
+  return nx ? `En ${fmtMin(Math.ceil(nx.at - el)) || "1 min"}: ${nx.text}` : "Ya pasaste todos los horarios.";
 }
 function addTimer(mins, name){
   const id = "t" + Date.now() + Math.random().toString(16).slice(2, 6);
@@ -4739,15 +4846,15 @@ function renderCookInner(){
         ${durs.length ? `<div class="ck-timers-add">${durs.map(d => `<button class="btn primary ck-tbtn" data-addtimer="${d.mins}" data-tname="${esc(s.title || "Paso " + n)}">⏱ ${esc(fmtMin(d.mins))}</button>`).join("")}</div>` : ""}`;
     }
   }
-  const tl = parseTimeline(r);
+  const tl = ledItems("timeline", r.timeline).map(x => { const w = normWhen(x.w), m = w.match(/^(\d+):(\d{2})/); return {label: w, text: x.t, at: m ? Number(m[1]) * 60 + Number(m[2]) : null}; });
   const timers = cook.timers.filter(t => !t.dismissed);
   $("#cookRoot").innerHTML = `<div class="cook" role="dialog" aria-modal="true" aria-label="Modo cocina">
     <div class="ck-top"><div class="ck-name">${esc(r.name)}${recById(cook.side) ? ` <span style="opacity:.7">+ ${esc(recById(cook.side).name)}</span>` : ""}</div>
-      ${tl.length ? `<button class="btn small" id="ckTl">${cook.showTl ? "Ocultar línea de tiempo" : "Línea de tiempo"}</button>` : ""}
+      ${tl.length ? `<button class="btn small" id="ckTl">${cook.showTl ? "Ocultar horarios" : "🕒 Horarios"}</button>` : ""}
       <button class="btn small" id="ckTimer">+ Temporizador</button><button class="btn small" id="ckClose">Salir</button></div>
     <div class="ck-progress" aria-hidden="true">${Array.from({length: total}, (_, k) => `<span class="${k === i ? "on" : k < i ? "done" : ""}"></span>`).join("")}</div>
     ${cook.showTl ? `<section class="ck-tl"><div class="ck-tlhead">${cook.clockStart ? `<span>Reloj: <b id="cookClock">${mmss((Date.now() - cook.clockStart) / 1000)}</b></span><span id="cookNext" class="hint">${esc(nextTimelineText(r))}</span><button class="btn small" id="ckClockStop">Parar reloj</button>` : `<span class="hint">Tocá «Arrancar» cuando prendas el fuego y te aviso en cada momento.</span><button class="btn small primary" id="ckClockGo">Arrancar</button>`}</div>
-      <ol>${tl.map(it => `<li class="${cook.clockStart && (Date.now() - cook.clockStart) / 60000 >= it.at ? "past" : ""}"><b>${esc(it.label)}</b> ${esc(it.text)}</li>`).join("")}</ol></section>` : ""}
+      <ol>${tl.map(it => `<li class="${cook.clockStart && it.at !== null && (Date.now() - cook.clockStart) / 60000 >= it.at ? "past" : ""}"><b>${esc(it.label)}</b> ${esc(it.text)}</li>`).join("")}</ol></section>` : ""}
     <main class="ck-main">${body}</main>
     ${timers.length ? `<div class="ck-timers">${timers.map(t => `<div class="ck-timer${t.done ? " done" : ""}"><span class="tn">${esc(t.name)}</span><b data-tleft="${t.id}">${t.done ? "¡Listo!" : mmss((t.paused ? t.left : t.end - Date.now()) / 1000)}</b>
       ${t.done ? `<button class="btn small" data-tdis="${t.id}">OK</button>` : `<button class="btn small" data-tpause="${t.id}">${t.paused ? "Seguir" : "Pausa"}</button><button class="btn small" data-tdis="${t.id}">✕</button>`}</div>`).join("")}</div>` : ""}
@@ -4810,6 +4917,8 @@ document.addEventListener("click", async e => {
   if (t && t.dataset.unitdlg) { if (modal && modal.edit) readDraft(); return openUnitDlg(t.dataset.unitdlg); }
   if (cook) { if (t && cookClick(t)) return; if (t && t.closest(".cook")) return; }
   if (superMode) { if (t && superClick(t)) return; if (t && t.closest(".super")) return; }
+  if (t && t.id === "ledUndo") return ledUndoDo();
+  if (t && modal && modal.edit && (t.dataset.led || t.dataset.ledadd)) return ledAction(t);
   if (t && t.id === "superOpen") { openSuper(); return; }
   if (!t) { if (backClick(e, "calcBackdrop")) closeCalc(); else if (backClick(e, "backdrop")) { if (modal && modal.edit) editGuard(); else closeModal(); } else if (backClick(e, "sheetBack")) closeSheet(); return; }
   if (t.id === "weekMore" || t.id === "shopMore" || t.id === "recMore" || t.id === "spMore") { const k = {weekMore: "week", shopMore: "shop", recMore: "rec", spMore: "sp"}[t.id]; openMenu = openMenu === k ? null : k; return render(); }
@@ -5191,6 +5300,7 @@ document.addEventListener("change", e => {
 let notesT = null;
 document.addEventListener("input", e => {
   if (unitDlg && e.target.id === "udP") { unitDlg.plural = e.target.value; unitDlg.touched = true; const pv = $("#udPrev"); if (pv) pv.textContent = udPreview(); return; }
+  if (e.target.classList && e.target.classList.contains("led-t")) { if (!ledSplitInput(e.target)) ledGrow(e.target); return; }
   if (e.target.id === "prodQ") { prodQ = e.target.value; render(); const i = $("#prodQ"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; }
   const t = e.target;
   if (t.dataset.notes !== undefined) { state.days[+t.dataset.notes].notes = t.value; clearTimeout(notesT); notesT = setTimeout(save, 500); }
@@ -5200,6 +5310,17 @@ document.addEventListener("input", e => {
 document.addEventListener("keydown", e => {
   if (unitDlg) { if (e.key === "Escape") { closeUnitDlg(); return; } if (e.key === "Enter" && e.target.id === "udP") { e.preventDefault(); saveUnitDlg(); return; } return; }
   if (superMode && e.key === "Escape") { closeSuper(); return; }
+  if (modal && modal.edit && e.target.classList && (e.target.classList.contains("led-t") || e.target.classList.contains("led-when")) && !e.isComposing) {
+    const ta = e.target, row = ta.closest(".led-row"), box = ta.closest("[data-led-key]"), i = Number(row.dataset.ledi), isT = ta.classList.contains("led-t");
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault();
+      if (!isT) { row.querySelector(".led-t").focus(); return; }
+      const items = ledCollect(box), a = ta.value.slice(0, ta.selectionStart), b = ta.value.slice(ta.selectionEnd);
+      items[i].t = a.trim(); items.splice(i + 1, 0, {w: "", t: b.trim()}); ledRender(box, items, {i: i + 1, caret: 0, when: !!LED[box.dataset.ledKey].tl}); return; }
+    if (e.key === "Backspace" && isT && ta.selectionStart === 0 && ta.selectionEnd === 0 && !ta.value && !(row.querySelector(".led-when") || {}).value) {
+      const items = ledCollect(box); if (items.length < 2 && LED[box.dataset.ledKey].min1) return;
+      e.preventDefault(); items.splice(i, 1); ledRender(box, items, items.length ? {i: Math.max(0, i - 1)} : null); return; }
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); row.querySelector(`[data-led="${e.key === "ArrowUp" ? "up" : "down"}"]`)?.click(); return; }
+  }
   if (e.key === "Escape" && !modal && !cook && (openMenu || sheet)) { if (openMenu) { openMenu = null; render(); } else closeSheet(); return; }
   if (cook) {
     if (e.key === "Escape") { closeCook(); return; }
