@@ -4202,7 +4202,7 @@ function shopImageFiles(sections){
   for (const s of sections) {
     rows.push({t: "sec", s, h: 40});
     s.items.forEach(([name, qty], i) => {
-      nItems++;
+      if (!s.plain) nItems++;
       mc.font = F.qty; const qw = qty ? mc.measureText(qty).width : 0;
       const x0 = s.plain ? PAD + 4 : TX, side = qty && qw <= RW * 0.42; // la cantidad entra a la derecha
       const lines = wrap(name, F.item, (s.plain ? W - PAD - x0 : RW) - (side ? qw + 12 : 0));
