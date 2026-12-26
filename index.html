@@ -3026,7 +3026,7 @@ function viewCompras(){
   const byDay = state.days.map(d => [d.lunch, d.dinner].map(id => recById(id)).filter(Boolean).map(r => r.name)).map((l, k) => l.length ? `<li><b>${DAYS[k].slice(0,3)}</b> ${esc(l.join(" · "))}</li>` : "").join("");
   const preps = state.preps.map(recById).filter(Boolean);
   const done = all.length - pend, anyCk = all.some(x => state.checked[x.p.id]);
-  const parts = [nDish ? `${nDish} ${nDish === 1 ? "comida" : "comidas"}` : "", nSal ? `${nSal} ${nSal === 1 ? "salsa o preparación" : "salsas y preparaciones"}` : "", nSn ? `${nSn} ${nSn === 1 ? "cosa" : "cosas"} de desayunos y meriendas` : ""].filter(Boolean);
+  const parts = [nDish ? `${nDish} ${nDish === 1 ? "comida" : "comidas"}` : "", nSal ? `${nSal} ${nSal === 1 ? "salsa o preparación" : "salsas o preparaciones"}` : "", nSn ? `${nSn} ${nSn === 1 ? "cosa" : "cosas"} de desayunos y meriendas` : ""].filter(Boolean);
   const cs = costSummary(g);
   let h = `<div class="pagehead"><div><h2 class="ptitle">Compras</h2><div class="bigcount"><b>${pend}</b><span>por comprar${done ? ` · ${done} en el carrito` : ""}</span></div></div>
     <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopShare" title="Manda la lista por WhatsApp (o por donde quieras), separada por comercio">📲 Compartir lista</button>
