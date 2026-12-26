@@ -471,7 +471,7 @@ select,input,textarea{border-radius:10px}
 .slot .sn{font-weight:600;font-size:1rem}
 .slot .sg{font-weight:400;color:var(--muted)}
 .slot.se .sn{font-weight:400;color:var(--muted);font-style:italic}
-.slot.so .sn{font-weight:400;color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.slot.so .sn{font-weight:400;color:var(--muted);font-style:italic}
 .planmeals{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;max-width:520px}
 .planmeals .twbtn.off{background:none;border-style:dashed}
 .planmeals .twbtn.off b{text-decoration:line-through;color:var(--muted)}
@@ -678,7 +678,7 @@ select,input,textarea{border-radius:10px}
   .backdrop.rv .modal.rview{border-radius:0;min-height:100%;align-content:start;padding:14px 18px calc(30px + env(safe-area-inset-bottom,0px))}
   .rcols{grid-template-columns:1fr;gap:6px}
   .rtitle{font-size:1.8rem}
-  .racts .btn{flex:1}
+  .racts .btn{flex:1;padding:11px 8px}
   .rlist{grid-template-columns:1fr}
 }
 /* despensa y especiales */
@@ -2834,7 +2834,7 @@ function toWeekPanel(r){
     const rows = days.map((d, i) => { if (!nx && i < todayIdx()) return "";
       const cell = f => { if (!nx && i === todayIdx() && f === "lunch" && new Date().getHours() >= 15) return `<span class="hint">ya pasó</span>`;
         const cur = d[f] && recById(d[f]), L = f === "lunch" ? "Almuerzo" : "Cena", here = d[f] === r.id;
-        return `<button class="twbtn${here ? " on" : ""}" data-towk="${which}:${i}:${f}"${here ? " disabled" : ""}><b>${L}</b><small>${here ? "✓ ya está" : d[f + "Off"] ? "no cocinamos" : f === "lunch" && d.vianda ? "vianda" : cur ? esc(cur.name) : "vacío"}</small></button>`; };
+        return `<button class="twbtn${here ? " on" : ""}" data-towk="${which}:${i}:${f}"${here ? " disabled" : ""}><b>${L}</b><small>${here ? "✓ ya está" : d[f + "Off"] ? "no cocinamos" : f === "lunch" && d.vianda ? "vianda" : cur ? esc(dishLabel(cur, recById(d[f + "Salsa"]))) : "vacío"}</small></button>`; };
       const dt = new Date(mon); dt.setDate(mon.getDate() + i);
       return `<div class="twrow"><span class="twd">${DAYS[i].slice(0, 3)} ${dt.getDate()}</span>${cell("lunch")}${cell("dinner")}</div>`; }).join("");
     return `<h4 class="rsub">${nx ? "La semana que viene" : "Esta semana"}</h4>${rows}`; };
@@ -3041,7 +3041,7 @@ function planMealsRow(o){
       if (f === "lunch" && vi(i)) return `<span class="hint">🍱 vianda</span>`;
       if (slotPast(i, f)) return `<span class="hint">ya pasó</span>`;
       const on = !d[f + "Off"], cur = recById(d[f]);
-      return `<button class="twbtn pm${on ? "" : " off"}" data-planoff="${i}:${f}" aria-pressed="${on}" aria-label="${DAYS[i]} ${L.toLowerCase()}: ${on ? (cur ? cur.name : "se arma") : "no cocinamos"}"><b>${L}</b><small>${on ? (cur ? esc(cur.name) : "para armar") : "no cocinamos"}</small></button>`; };
+      return `<button class="twbtn pm${on ? "" : " off"}" data-planoff="${i}:${f}" aria-pressed="${on}" aria-label="${DAYS[i]} ${L.toLowerCase()}: ${on ? (cur ? cur.name : "se arma") : "no cocinamos"}"><b>${L}</b><small>${on ? (cur ? esc(dishLabel(cur, recById(d[f + "Salsa"]))) : "para armar") : "no cocinamos"}</small></button>`; };
     const dt = new Date(mon); dt.setDate(mon.getDate() + i);
     rows.push(`<b>${DAYS[i].slice(0, 3)} ${dt.getDate()}</b>${cell("lunch")}${cell("dinner")}`); });
   return rows.length ? `<div class="planrow" style="display:block"><span class="hint">Tocá una comida para sacarla si salen o hay un evento: no se arma ni se compra. Tocala de nuevo para volver a ponerla.</span><div class="planmeals" style="margin-top:6px">${rows.join("")}</div></div>` : "";
