@@ -3277,7 +3277,7 @@ function renderModal(){
       <div class="rcols"><div class="rcol"><h3 class="rsec rsecx">Ingredientes<button class="linkbtn" data-calcgo="equiv">🥄 Convertir medidas</button></h3>${ings}
           ${sides.length || recById(modal.side) ? `<h3 class="rsec">${pastaish(d) ? "Con salsa o guarnición" : "Va bien con"}</h3><div class="chips">${[...new Set([...sides, recById(modal.side)].filter(Boolean))].map(g => `<button class="chip" data-sidepick="${g.id}" aria-pressed="${modal.side === g.id}" title="${modal.side === g.id ? "Sacar" : "Sumar a ingredientes, compras y modo cocina"}">${modal.side === g.id ? "✓ " : "+ "}${esc(g.name)}</button>`).join("")}</div>` : ""}</div>
         <div class="rcol">${d.before ? `<h3 class="rsec">Antes de empezar</h3><div class="rtext">${esc(d.before)}</div>` : ""}
-          <h3 class="rsec">Preparación</h3>${steps.length ? `<ol class="stepl">${steps.map((x, k) => `<li><span>${k + 1}</span><div>${esc(x)}</div></li>`).join("")}</ol>` : `<p class="hint">—</p>`}
+          <h3 class="rsec${steps.length ? " rsecx" : ""}">Preparación${steps.length ? `<button class="linkbtn" data-cookgo="1">👩‍🍳 Ver en tarjetas</button>` : ""}</h3>${steps.length ? `<ol class="stepl">${steps.map((x, k) => `<li><span>${k + 1}</span><div>${esc(x)}</div></li>`).join("")}</ol>` : `<p class="hint">—</p>`}
           ${d.serve ? `<h3 class="rsec">Para terminar y servir</h3><div class="rtext">${esc(d.serve)}</div>` : ""}
           <div class="rfolds">${fold("Línea de tiempo", d.timeline ? `<div class="rtext">${esc(d.timeline)}</div>` : "")}${fold("Tips", d.tips ? `<div class="rtext">${esc(d.tips)}</div>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz ? (d.fz.can === false ? "no conviene" : fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses")) : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
   } else {
@@ -4809,7 +4809,7 @@ document.addEventListener("click", async e => {
     toast(r.fav ? "★ Agregada a favoritos" : "Quitada de favoritos"); return;
   }
   if (t.dataset.open) { openPeople = t.dataset.people ? Number(t.dataset.people) : null; openSide = t.dataset.side || null; openVn = Number(t.dataset.vn) || 0; openRecipe(t.dataset.open); return; }
-  if (t.id === "mCook") { openCook(modal.draft.id, modal.people, modal.side, modal.vn); return; }
+  if (t.id === "mCook" || (t.dataset.cookgo && modal && !modal.edit)) { openCook(modal.draft.id, modal.people, modal.side, modal.vn); return; }
   if (t.id === "mPdf") { try { await exportRecipePDF(recById(modal.draft.id) || modal.draft, modal.people, modal.side); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } return; }
   if (t.id === "mBuy" || t.id === "mBuy2") { e.preventDefault(); modal.buy = !modal.buy; return renderModal(); }
   if (t.id === "mBuyCopy") { const r = recById(modal.draft.id) || modal.draft; const txt = whatsappText(false, r, modal.people, modal.checked || {}, modal.side); try { await navigator.clipboard.writeText(txt); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Abrir WhatsApp»"); } return; }
