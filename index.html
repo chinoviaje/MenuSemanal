@@ -2982,7 +2982,7 @@ function viewCompras(){
   const parts = [`${nDish} ${nDish === 1 ? "comida" : "comidas"}`, nSal ? `${nSal} ${nSal === 1 ? "salsa o preparación" : "salsas y preparaciones"}` : "", nSn ? `${nSn} ${nSn === 1 ? "cosa" : "cosas"} de desayunos y meriendas` : ""].filter(Boolean);
   const cs = costSummary(g);
   let h = `<div class="pagehead"><div><h2 class="ptitle">Compras</h2><div class="bigcount"><b>${pend}</b><span>por comprar${done ? ` · ${done} en el carrito` : ""}</span></div></div>
-    <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopImg" title="Una imagen larga con la lista, para mandar por WhatsApp y leer en el celu">📲 Lista en imagen</button>
+    <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopImg" title="Una imagen larga con la lista, para mandar por WhatsApp y leer en el celu">📲 Compartir lista</button>
       <div class="more"><button class="iconbtn" id="shopMore" aria-label="Más opciones de compras" aria-expanded="${openMenu === "shop"}">⋯</button>${openMenu === "shop" ? `<div class="menu" role="menu">
         <button role="menuitem" id="shopPdf">📄 Lista en PDF (para imprimir)</button>
         <button role="menuitem" id="planPdf">📄 Plan de la semana en PDF</button>
