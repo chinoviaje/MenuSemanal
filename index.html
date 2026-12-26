@@ -266,6 +266,7 @@ button.schip{cursor:pointer;font-family:inherit}
 .tplcell{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}.tplcell select{flex:1;min-width:130px}
 .vchk{display:inline-flex;gap:5px;align-items:center;font-size:.85rem;white-space:nowrap}.vchk input{width:auto}
 .tplsum{font-size:.8rem}
+.sidepick{display:flex;gap:8px;align-items:center}.sidepick select{flex:1;min-width:0}
 .tplm{display:none}
 @media (max-width:640px){.tplm{display:inline;min-width:62px}.tplhead{display:none}.tplrow{grid-template-columns:1fr;gap:4px;padding-bottom:6px;border-bottom:1px solid var(--line)}}
 .super{position:fixed;inset:0;z-index:26;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;gap:10px;padding:max(10px,env(safe-area-inset-top,0px)) 14px max(10px,env(safe-area-inset-bottom,0px))}
@@ -800,6 +801,8 @@ const DAYS = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Doming
 const isSalsa = r => r && (r.cat === "Salsa" || r.cat === "Base");
 const isGuar = r => !!r && r.cat === "Guarnición";
 const isSide = r => !!r && (isSalsa(r) || isGuar(r)); // va en el segundo desplegable de cada comida
+const isSalad = r => !!r && /^ensalada/i.test(r.name || "") && !isSalsa(r); // una ensalada sirve de guarnición aunque esté en otra categoría
+const isSideLike = r => isSide(r) || isSalad(r);
 const pastaish = r => !!r && (r.cat === "Pastas" || /salsa que elijas/i.test(r.name));
 const sideWord = r => isGuar(r) ? "guarnición" : r && r.cat === "Base" ? "base" : "salsa";
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -2544,16 +2547,21 @@ function sideOptions(dish, sel, ph){ // desplegable de guarnición / salsa
   const recent = r => { const x = lm[r.id]; if (!x) return ""; const n = daysAgo(x.date); return n < 7 ? " · ↻ esta semana" : n < 14 ? " · ↻ la semana pasada" : ""; };
   const opt = r => `<option value="${r.id}"${r.id === sel ? " selected" : ""}>${esc(r.name)}${r.tTotal ? " · " + fmtMin(r.tTotal) : ""}${recent(r)}</option>`;
   const pa = pastaish(dish), notSide = r => isMP(r) && /caldo|salmorreta|masa/i.test(r.name); // caldos y bases de cocina no se sirven al lado
-  const all = state.recipes.filter(r => !r.special && isSide(r) && (r.id === sel || !notSide(r))), by = (a, b) => a.name.localeCompare(b.name, "es");
+  const all = state.recipes.filter(r => !r.special && isSideLike(r) && (r.id === sel || !notSide(r))), by = (a, b) => a.name.localeCompare(b.name, "es");
   const sug = dish ? (dish.sides || []).map(recById).filter(r => r && all.includes(r)) : [];
-  /* con un plato elegido se muestra lo que le va: a las pastas, salsas; al resto, guarniciones y salsas que no son de pasta. «Ver todas» abre el resto */
-  const fits = r => !dish || sideAll || r.id === sel || sug.includes(r) || (pa ? isSalsa(r) && r.cat !== "Base" || r.cat === "Base" && /blanca/i.test(r.name) : r.cat === "Guarnición" || (r.cat === "Salsa" && !PASTA_SALSA.test(r.name) && !/tuco/i.test(r.name)));
-  const hidden = all.filter(r => !fits(r)).length;
+  /* con un plato elegido se muestra lo que le va: a las pastas, salsas; al resto, guarniciones, ensaladas y salsas que no son de pasta. «Ver todas» abre el resto, también las demás recetas */
+  const fits = r => !dish || sideAll || r.id === sel || sug.includes(r) || (pa ? isSalsa(r) && r.cat !== "Base" || r.cat === "Base" && /blanca/i.test(r.name) : r.cat === "Guarnición" || isSalad(r) || (r.cat === "Salsa" && !PASTA_SALSA.test(r.name) && !/tuco/i.test(r.name)));
+  const others = state.recipes.filter(r => !r.special && !isSideLike(r) && !notSide(r) && (!dish || r.id !== dish.id) && r.id !== sel).sort(by);
+  const hidden = all.filter(r => !fits(r)).length + others.length;
   let h = `<option value="">${ph || (!dish ? "— guarnición o salsa —" : pa ? "— sin salsa —" : "— sin guarnición —")}</option>`;
+  const cur = recById(sel);
+  if (cur && !all.includes(cur)) h += `<optgroup label="Elegida ahora">${opt(cur)}</optgroup>`; // siempre se ve lo que está cargado, aunque no sea una guarnición
   if (sug.length) h += `<optgroup label="Van bien con ${esc(dish.name)}">` + sug.map(opt).join("") + `</optgroup>`;
-  const groups = pa ? [["Salsas", "Salsa"], ["Bases", "Base"], ["Guarniciones", "Guarnición"]] : [["Guarniciones", "Guarnición"], ["Salsas", "Salsa"], ["Bases", "Base"]];
-  for (const [lab, c] of groups) { const l = all.filter(r => r.cat === c && !sug.includes(r) && fits(r)).sort(by); if (l.length) h += `<optgroup label="${lab}">` + l.map(opt).join("") + `</optgroup>`; }
-  if (hidden) h += `<option value="__all">Ver todas las opciones (${hidden} más)…</option>`;
+  const inG = (r, c) => c === "Ensalada" ? isSalad(r) && !isSide(r) : r.cat === c;
+  const groups = pa ? [["Salsas", "Salsa"], ["Bases", "Base"], ["Guarniciones", "Guarnición"], ["Ensaladas", "Ensalada"]] : [["Guarniciones", "Guarnición"], ["Ensaladas", "Ensalada"], ["Salsas", "Salsa"], ["Bases", "Base"]];
+  for (const [lab, c] of groups) { const l = all.filter(r => inG(r, c) && !sug.includes(r) && fits(r)).sort(by); if (l.length) h += `<optgroup label="${lab}">` + l.map(opt).join("") + `</optgroup>`; }
+  if (sideAll && others.length) h += `<optgroup label="Otras recetas">` + others.map(opt).join("") + `</optgroup>`;
+  if (hidden && !sideAll) h += `<option value="__all">Ver todas las opciones (${hidden} más)…</option>`;
   return h;
 }
 function expandParts(entries){ const out = []; for (const en of entries) { out.push(en); if (en.r && en.r.parts && en.r.parts.length) out.push(...partsOf(en.r, en.people)); } return out; }
@@ -2607,7 +2615,7 @@ function whatsappText(includeDone, ev, people, checkedMap, sid){
 }
 /* Con la salsa ya elegida, «Fideos (con la salsa que elijas)» se muestra como «Fideos». */
 const dishLabel = (r, sd) => sd ? r.name.replace(/\s*\(con la salsa que elijas\)/i, "") : r.name;
-const mealName = (d, f) => { const r = recById(d[f]); if (!r) return ""; const s = recById(d[f + "Salsa"]); return dishLabel(r, s) + (s && isGuar(s) ? " + " + s.name.charAt(0).toLowerCase() + s.name.slice(1) : ""); };
+const mealName = (d, f) => { const r = recById(d[f]); if (!r) return ""; const s = recById(d[f + "Salsa"]); return dishLabel(r, s) + (s && (isGuar(s) || isSalad(s)) ? " + " + s.name.charAt(0).toLowerCase() + s.name.slice(1) : ""); };
 function autoNote(d){
   return [d.vianda ? null : d.lunch, d.dinner].map(id => recById(id)).filter(r => r && r.note).map(r => r.note).join(" · ");
 }
@@ -2798,7 +2806,7 @@ function renderSheet(){
     if (r && !dishPick) b += `<div class="dsel"><div><small>Plato</small><b>${esc(r.name)}</b>${r.note ? `<small>${esc(r.note)}</small>` : r.tTotal ? `<small>${esc(fmtMin(r.tTotal))}</small>` : ""}</div><button class="btn small" id="dishChange">Cambiar</button></div>`;
     if (r && isAsadoRec(r) && !dishPick) b += `<div class="frow"><div><b>🔥 La compra sale de la calculadora</b><small>${esc(asadoWeekSummary(ppl).replace(/^./, c => c.toUpperCase()))}, para ${ppl}</small></div><button class="btn small" data-asoweek="${ppl}">Ajustar</button></div>`;
     else b += `<div class="field"><span>Plato</span><input id="dishQ" type="search" placeholder="Buscar plato o ingrediente…" value="${esc(dishQ)}" autocomplete="off" aria-label="Buscar plato o ingrediente"><div class="dlist" id="dishList">${dishListHTML(r ? r.id : null)}</div></div>`;
-    if (r) b += `<label class="field"><span>${r && pastaish(r) ? "Salsa" : "Guarnición o salsa"}</span><select id="sel-${i}-${f}Salsa" data-day="${i}" data-field="${f}Salsa">${sideOptions(r, sd ? sd.id : null)}</select></label>`;
+    if (r) b += `<div class="field"><label for="sel-${i}-${f}Salsa">${r && pastaish(r) ? "Salsa" : "Guarnición o salsa"}</label><div class="sidepick"><select id="sel-${i}-${f}Salsa" data-day="${i}" data-field="${f}Salsa">${sideOptions(r, sd ? sd.id : null)}</select>${sd ? `<button class="btn small" data-noside="${i}:${f}" aria-label="Sacar ${esc(sd.name)}">Sacar</button>` : ""}</div></div>`;
     if (i === 6 && f === "dinner") more += `<div class="frow"><div><b>🍱 Vianda del lunes que viene</b><small>${state.nextMonVianda ? `Se cocina para ${state.comensales + viandaN()} y sobra para el almuerzo del lunes. Cuando empieces la semana nueva, el lunes ya aparece con esta vianda.` : "Cociná de más hoy para que el lunes coman las sobras"}</small></div><button class="sw" role="switch" aria-checked="${!!state.nextMonVianda}" id="nextMonSw" aria-label="Vianda del lunes que viene"></button></div>`;
     if (r) more += `<div class="frow"><div><b>✓ Ya lo tengo hecho</b><small>Lo compré hecho o me lo trajeron: no se compra${sd ? ", la " + sideWord(sd) + " sí" : ""}.</small></div><button class="sw" role="switch" aria-checked="${!!d[f + "Have"]}" data-have="${i}:${f}" aria-label="Ya lo tengo"></button></div>`;
     if (r && !d[f + "Have"]) { const have = fzOf(r.id), on = !!d[f + "Fz"];
@@ -3014,7 +3022,7 @@ function pickSalsa(i, f){
 }
 function pickSide(r){
   const used = new Set(state.days.flatMap(d => [d.lunchSalsa, d.dinnerSalsa]).filter(Boolean));
-  const ss = (r.sides || []).map(recById).filter(x => x && !x.special); if (!ss.length) return null;
+  const ss = (r.sides || []).map(recById).filter(x => x && !x.special && isSideLike(x) && x.id !== r.id); if (!ss.length) return null;
   const pool = ss.filter(x => !used.has(x.id)), list = pool.length ? pool : ss;
   return list[Math.floor(Math.random() * list.length)].id;
 }
@@ -3564,7 +3572,7 @@ function renderModal(){
         <label class="f">${d.mold && d.mold.f === "rect" ? "Ancho" : d.mold && d.mold.f === "cuadrado" ? "Lado" : "Diámetro"} (cm)<input id="fMoldX" type="number" min="0" step="0.5" value="${d.mold ? d.mold.x || "" : ""}"></label>
         <label class="f">Largo (cm)<input id="fMoldY" type="number" min="0" step="0.5" value="${d.mold ? d.mold.y || "" : ""}" ${d.mold && d.mold.f === "rect" ? "" : "disabled"}></label></div>
       <label class="f">Lleva también la receta de <span class="hint" style="font-weight:400">(ej.: la masa de una tarta; se suma a las compras ajustada al molde)</span><select id="fPart"><option value="">— nada más —</option>${state.recipes.filter(x => x.id !== d.id).sort((a, b) => (!!b.mold - !!a.mold) || a.name.localeCompare(b.name, "es")).map(x => `<option value="${x.id}"${(d.parts || [])[0] && d.parts[0].rid === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
-      ${isSide(d) ? "" : `<div class="f"><span>Guarniciones que van bien <span class="hint" style="font-weight:400">(aparecen primero al elegir en Semana, y «Armame la semana» elige una)</span></span><div class="chips" style="margin-top:6px">${state.recipes.filter(isGuar).sort((a, b) => a.name.localeCompare(b.name, "es")).map(g => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="fSide" value="${g.id}" style="width:auto"${(d.sides || []).includes(g.id) ? " checked" : ""}> ${esc(g.name)}</label>`).join("") || `<span class="hint">Todavía no hay recetas con categoría Guarnición.</span>`}</div></div>`}
+      ${isSide(d) ? "" : `<div class="f"><span>Guarniciones que van bien <span class="hint" style="font-weight:400">(aparecen primero al elegir en Semana, y «Armame la semana» elige una)</span></span><div class="chips" style="margin-top:6px">${state.recipes.filter(g => (isGuar(g) || isSalad(g)) && g.id !== d.id && !g.special).sort((a, b) => a.name.localeCompare(b.name, "es")).map(g => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="fSide" value="${g.id}" style="width:auto"${(d.sides || []).includes(g.id) ? " checked" : ""}> ${esc(g.name)}</label>`).join("") || `<span class="hint">Todavía no hay recetas con categoría Guarnición.</span>`}</div></div>`}
       <div class="hint">Categoría Guarnición, Salsa o Base: aparece en el desplegable de guarnición / salsa de cada comida. Cualquier otra: en el de platos.</div>
       <div class="mpform" id="mpForm"${d.mp ? "" : ` style="display:none"`}><span class="hint" style="font-weight:600">🥫 Cada tanda rinde</span><input id="fMpQ" type="number" min="0.5" step="0.5" value="${d.mp ? mpQ(d) : ""}" placeholder="6" aria-label="Cantidad"><input id="fMpU" list="mpUnits" value="${esc((d.mp && d.mp.u) || "")}" placeholder="frascos, cubitos, porciones…" aria-label="Unidad"><datalist id="mpUnits"><option value="frascos"><option value="cubitos"><option value="porciones"><option value="potes"><option value="litros"><option value="bolsitas"></datalist><span class="hint">Avisar cuando queden</span><input id="fMpMin" type="number" min="0" step="1" value="${d.mp && d.mp.min ? d.mp.min : ""}" placeholder="${d.mp ? mpMin(d) : 2}" aria-label="Mínimo"><span class="hint">o menos</span></div>
       <details data-dk="fz"${d.fz ? " open" : ""}><summary class="hint" style="cursor:pointer;font-weight:600">🧊 Ficha de freezer</summary>
@@ -5108,6 +5116,7 @@ document.addEventListener("click", async e => {
   if (t.id === "recFiltClear") { recFilter.cat = "Todas"; recFilter.tag = ""; recFilter.quick = false; recFilter.long = false; return render(); }
   if (modal && t.id === "mMore") { modal.more = !modal.more; return renderModal(); }
   if (modal && t.dataset.sidepick) { modal.side = modal.side === t.dataset.sidepick ? null : t.dataset.sidepick; modal.checked = {}; return renderModal(); }
+  if (t.dataset.noside) { const [i, f] = t.dataset.noside.split(":"); const sd = recById(state.days[+i][f + "Salsa"]); state.days[+i][f + "Salsa"] = null; sideAll = false; save(); render(); toast(sd ? "Sin " + sd.name.charAt(0).toLowerCase() + sd.name.slice(1) : "Sin guarnición"); return; }
   if (t.dataset.meal) { const [i, f] = t.dataset.meal.split(":"); sheet = {i: +i, f}; dishPick = false; dishQ = ""; dishAll = false; sheetMore = false; sideAll = false; renderSheet(); return; }
   if (t.id === "dishChange") { dishPick = true; dishQ = ""; dishAll = false; renderSheet(); const q = $("#dishQ"); if (q) q.focus(); return; }
   if (t.id === "dishAll") { dishAll = true; const l = $("#dishList"); if (l && sheet) l.innerHTML = dishListHTML(state.days[sheet.i][sheet.f]); return; }
