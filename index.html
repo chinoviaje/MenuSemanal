@@ -2910,7 +2910,7 @@ function viewMenuMeals(sub){
     const txt = ti === 1 ? `El lunes ${dd(0)} ya pasó` : ti === 2 ? `Lun ${dd(0)} y Mar ${dd(1)} ya pasaron` : `De lunes a ${DAYS[ti - 1].toLowerCase()} ya pasaron`;
     h += `<button class="wpast" id="pastToggle" aria-expanded="${pastOpen}"><span>${txt}</span><b>${pastOpen ? "Ocultar" : "Ver"}</b></button>`; }
   h += `<div class="wk${pastOpen ? " showpast" : ""}">` + state.days.map((d, i) => { const dt = new Date(mon); dt.setDate(mon.getDate() + i);
-    const cookB = f => { if (i !== ti || (f === "lunch" && d.vianda) || !recById(d[f])) return ""; return `<button class="btn small${f === "lunch" ? " primary" : ""} wcook" data-cookslot="${i}:${f}" aria-label="Cocinar ${f === "lunch" ? "el almuerzo" : "la cena"}">Cocinar</button>`; };
+    const cookB = f => { if (i !== ti || (f === "lunch" && d.vianda) || d[f + "Off"] || !recById(d[f])) return ""; return `<button class="btn small${f === "lunch" ? " primary" : ""} wcook" data-cookslot="${i}:${f}" aria-label="Cocinar ${f === "lunch" ? "el almuerzo" : "la cena"}">Cocinar</button>`; };
     const sl = f => i === ti ? `<div class="srow">${slotBtn(i, f)}${cookB(f)}</div>` : slotBtn(i, f);
     return `<section class="wday${i === ti ? " today" : ""}${i < ti ? " past" : ""}" aria-label="${esc(d.day)}"><div class="wd"><b>${i === ti ? "Hoy" : esc(d.day.slice(0, 3))}</b><span>${i === ti ? esc(d.day.toLowerCase()) + " " + dt.getDate() : dt.getDate()}</span></div>
       <div class="wmeals">${sl("lunch")}${sl("dinner")}${rem[i].map(x => `<div class="wrem">⏰ ${esc(x.text)}</div>`).join("")}${d.notes ? `<div class="wnote">✎ ${esc(d.notes)}</div>` : ""}</div></section>`; }).join("") + `</div>`;
@@ -3059,8 +3059,7 @@ function planPanel(){
       <span class="hint">Varía las categorías, no repite platos en la semana y a las pastas les elige una salsa. Después cambiás lo que quieras; con 🎲 al lado de cada plato pedís otro.</span></div></section>`;
 }
 /* una comida que no se cocina (ya pasó, salen, hay un evento): no se arma ni se compra */
-function setOff(i, f, on){ const d = state.days[i]; d[f + "Off"] = !!on;
-  if (on) { d[f] = null; d[f + "Salsa"] = null; d[f + "Fz"] = false; d[f + "Have"] = false; if (f === "lunch") d.vianda = false; } }
+function setOff(i, f, on){ const d = state.days[i]; d[f + "Off"] = !!on; if (on && f === "lunch") d.vianda = false; } // el plato queda guardado: si la volvés a poner, vuelve
 const slotPast = (i, f) => !viewNext && (i < todayIdx() || (i === todayIdx() && f === "lunch" && new Date().getHours() >= 15));
 /* ---------- historial ---------- */
 const isoDate = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -3149,7 +3148,7 @@ function agoText(n){
   const mo = Math.floor(n / 30); return mo < 12 ? "hace " + mo + (mo === 1 ? " mes" : " meses") : "hace más de un año";
 }
 function weekIsEmpty(){ return !state.days.some(d => d.lunch || d.dinner || d.lunchSalsa || d.dinnerSalsa) && !state.preps.some(Boolean); }
-function snapshotWeek(){ return {days: state.days.map(d => ({lunch: d.vianda ? null : d.lunch, lunchSalsa: d.vianda ? null : d.lunchSalsa, dinner:d.dinner, dinnerSalsa:d.dinnerSalsa, notes:d.notes, vianda: !!d.vianda, lunchFz: !d.vianda && !!d.lunchFz, dinnerFz: !!d.dinnerFz, lunchHave: !d.vianda && !!d.lunchHave, dinnerHave: !!d.dinnerHave})), preps: [...state.preps]}; }
+function snapshotWeek(){ return {days: state.days.map(d => ({lunch: d.vianda || d.lunchOff ? null : d.lunch, lunchSalsa: d.vianda || d.lunchOff ? null : d.lunchSalsa, dinner: d.dinnerOff ? null : d.dinner, dinnerSalsa: d.dinnerOff ? null : d.dinnerSalsa, notes:d.notes, vianda: !!d.vianda, lunchFz: !d.vianda && !!d.lunchFz, dinnerFz: !!d.dinnerFz, lunchHave: !d.vianda && !!d.lunchHave, dinnerHave: !!d.dinnerHave})), preps: [...state.preps]}; }
 function applySaved(m){
   const ok = id => id && recById(id) ? id : null;
   const sun = state.days[6] || {}, roll = state.nextMonVianda && recById(sun.dinner);
@@ -3941,7 +3940,7 @@ function buildWorkbook(){
   const add = (name, rows, widths) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths.map(w => ({wch:w})); XLSX.utils.book_append_sheet(wb, ws, name); };
   const nm = id => (recById(id) || {}).name || "";
   add("Menú", [["Día","Almuerzo","Salsa / guarnición","Cena","Salsa / guarnición","Notas","Mis notas"],
-    ...state.days.map(d => [d.day, d.vianda ? "🍱 Vianda (de la cena anterior)" : nm(d.lunch), d.vianda ? "" : nm(d.lunchSalsa), nm(d.dinner), nm(d.dinnerSalsa), autoNote(d), d.notes]),
+    ...state.days.map(d => [d.day, d.vianda ? "🍱 Vianda (de la cena anterior)" : d.lunchOff ? "No cocinamos" : nm(d.lunch), d.vianda || d.lunchOff ? "" : nm(d.lunchSalsa), d.dinnerOff ? "No cocinamos" : nm(d.dinner), d.dinnerOff ? "" : nm(d.dinnerSalsa), autoNote(d), d.notes]),
     [], ["Para tener listo esta semana"], ...state.preps.filter(Boolean).map(p => ["", nm(p)]), [], ["Comensales", state.comensales]], [12,34,24,34,24,50,30]);
   const g = shopping(), rows = [["Comercio","Producto","Cantidad","Se usa en","Comprado"]];
   for (const s of SHOPS) (g[s] || []).forEach(x => rows.push([s, prodLabel(x.p), x.qty, x.where.join(", "), state.checked[x.p.id] ? "✔" : ""]));
@@ -4724,7 +4723,7 @@ function remStep(t){
 }
 function weekReminders(){
   const out = DAYS.map(() => []);
-  state.days.forEach((d, i) => {
+  state.days.forEach((d0, i) => { const d = d0.lunchOff || d0.dinnerOff ? Object.assign({}, d0, d0.lunchOff ? {lunch: null, lunchSalsa: null} : {}, d0.dinnerOff ? {dinner: null, dinnerSalsa: null} : {}) : d0;
     const pz = n => n + " " + (n === 1 ? "porción" : "porciones");
     if (feedsVianda(i) && recById(d.dinner)) out[i].push({kind: "hoy", text: d.dinnerFz ? `Cena del freezer: separá ${pz(viandaN())} para la vianda de mañana` : `Cena: cociná para ${state.comensales + viandaN()} y separá ${pz(viandaN())} para la vianda de mañana`});
     for (const [f, label] of [["lunch", "el almuerzo"], ["dinner", "la cena"]]) { const r = recById(d[f]); if (!r || !d[f + "Fz"] || (f === "lunch" && d.vianda)) continue;
@@ -4857,7 +4856,7 @@ function planDocHTML(){
   const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
   const ids = weekRecipeIds(), withRec = new Set(ids);
   const R = id => withRec.has(id) ? ` <span class="rb" title="Tiene receta más adelante">R</span>` : "";
-  const meal = (i, f) => { const d = state.days[i];
+  const meal = (i, f) => { const d = state.days[i]; if (d[f + "Off"]) return `<span class="mu">No cocinamos</span>`;
     if (f === "lunch" && d.vianda) { const pv = viandaSrc(i), r = recById(pv.dinner); return r ? `<span class="vi">Vianda:</span> ${esc(mealName(pv, "dinner"))}${i === 0 ? " <span class=\"mu\">(del domingo)</span>" : ""}` : `<span class="vi">Vianda</span>`; }
     const r = recById(d[f]), sd = recById(d[f + "Salsa"]); if (!r && !sd) return `<span class="mu">—</span>`;
     const tags = [f === "dinner" && feedsVianda(i) ? `🍱 se cocina para ${slotPeople(i, f)}` : "", d[f + "Fz"] ? "🧊 del freezer" : "", d[f + "Have"] ? "✓ ya lo tenés" : ""].filter(Boolean);
