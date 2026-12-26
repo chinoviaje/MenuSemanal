@@ -642,7 +642,7 @@ select,input,textarea{border-radius:10px}
 .ledsec h3{margin:0}
 .led{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .led-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:start;border-radius:10px}
-.led-row.tl{grid-template-columns:30px 96px minmax(0,1fr) auto}
+.led-row.tl{grid-template-columns:30px 124px minmax(0,1fr) auto}
 .led-n{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:grid;place-items:center;font-size:.85rem;margin-top:5px}
 .led-n.dot{background:transparent;color:var(--muted);font-size:1.3rem}
 .led-row textarea{resize:none;overflow:hidden;min-height:40px;line-height:1.4}
@@ -3462,7 +3462,8 @@ function ledSecHTML(k, s){
 }
 const ledCollect = box => [...box.querySelectorAll(".led-row")].map(r => ({w: r.querySelector(".led-when") ? r.querySelector(".led-when").value : "", t: r.querySelector(".led-t").value}));
 function ledGrow(ta){ ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; }
-let ledUndo = null;
+let ledUndo = null, ledRT = null;
+window.addEventListener("resize", () => { clearTimeout(ledRT); ledRT = setTimeout(() => document.querySelectorAll(".led-t").forEach(ledGrow), 150); });
 function ledRender(box, items, focus){
   const k = box.dataset.ledKey, ol = box.querySelector(".led");
   ol.innerHTML = items.map((x, i) => ledRowHTML(k, x, i, items.length)).join("");
