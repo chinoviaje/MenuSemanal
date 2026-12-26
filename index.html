@@ -2982,11 +2982,12 @@ function viewCompras(){
   const parts = [`${nDish} ${nDish === 1 ? "comida" : "comidas"}`, nSal ? `${nSal} ${nSal === 1 ? "salsa o preparación" : "salsas y preparaciones"}` : "", nSn ? `${nSn} ${nSn === 1 ? "cosa" : "cosas"} de desayunos y meriendas` : ""].filter(Boolean);
   const cs = costSummary(g);
   let h = `<div class="pagehead"><div><h2 class="ptitle">Compras</h2><div class="bigcount"><b>${pend}</b><span>por comprar${done ? ` · ${done} en el carrito` : ""}</span></div></div>
-    <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopPdf" title="Solo la lista de compras, separada por comercio">📄 Lista en PDF</button>
+    <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopImg" title="Una imagen larga con la lista, para mandar por WhatsApp y leer en el celu">📲 Lista en imagen</button>
       <div class="more"><button class="iconbtn" id="shopMore" aria-label="Más opciones de compras" aria-expanded="${openMenu === "shop"}">⋯</button>${openMenu === "shop" ? `<div class="menu" role="menu">
+        <button role="menuitem" id="shopPdf">📄 Lista en PDF (para imprimir)</button>
         <button role="menuitem" id="planPdf">📄 Plan de la semana en PDF</button>
-        <button role="menuitem" id="copyWa">Copiar para WhatsApp</button>
-        <a role="menuitem" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false))}" target="_blank" rel="noopener">Mandar por WhatsApp</a>
+        <button role="menuitem" id="copyWa">Copiar como texto para WhatsApp</button>
+        <a role="menuitem" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false))}" target="_blank" rel="noopener">Mandar como texto por WhatsApp</a>
         <button role="menuitem" id="toggleWhere">${showWhere ? "No mostrar en qué platos va" : "Mostrar en qué platos va cada cosa"}</button>
         <button role="menuitem" id="toggleDone">${showDone ? "Ocultar lo que está en el carrito" : "Mostrar lo que está en el carrito"}</button>
         ${anyCk ? `<button role="menuitem" id="buyStock">Pasar lo comprado a «En casa»</button><button role="menuitem" id="uncheckAll">Desmarcar todo</button>` : ""}
@@ -4167,6 +4168,122 @@ async function exportSpecialPDF(r){
   await pdfFinish(k, r.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".pdf");
 }
 
+/* ---------- lista de compras como imagen, para mandar por WhatsApp ---------- */
+// Una imagen angosta (ancho de celular, ~1080 px) y larga. Si la lista es muy larga, se parte en
+// varias imágenes: WhatsApp achica las que son demasiado altas y la letra quedaría chiquita.
+const SIMG = {W: 400, SCALE: 2.7, MAXH: 1500, PAD: 20};
+const SIMG_SOFT = {albahaca: "#DFEFE4", tomate: "#F7E4DC", berenjena: "#EEE5F6", azul: "#E3EDF7"};
+function shopImageSections(){
+  const g = shopping(), out = [];
+  for (const shop of SHOPS) {
+    const l = (g[shop] || []).filter(x => !state.checked[x.p.id]).sort((a, b) => a.p.name.localeCompare(b.p.name, "es"));
+    if (l.length) out.push({name: shop, items: l.map(x => [prodLabel(x.p), x.qty])});
+  }
+  const fj = state.fijos.filter(f => !state.checked["fijo:" + f.name]);
+  if (fj.length) out.push({name: "Fijos de la semana", items: fj.map(f => [f.name, fijoText(f)])});
+  if (state.pantry.length) out.push({name: "Fijate si hay en casa", items: state.pantry.map(p => [p.name, ""]), plain: true});
+  return out;
+}
+function shopImageFiles(sections){
+  const {W, SCALE, MAXH, PAD} = SIMG, pal = curPal();
+  const ACC = (PALETTES.find(x => x[0] === pal) || PALETTES[0])[2], SOFT = SIMG_SOFT[pal] || "#E6EEF0";
+  const INK = "#22282B", MUTED = "#626B70", LINE = "#E3E7E9";
+  const F = {title: '700 26px Outfit, system-ui, sans-serif', sub: '500 14px Manrope, system-ui, sans-serif', sec: '700 12.5px Manrope, system-ui, sans-serif',
+    item: '500 16px Manrope, system-ui, sans-serif', qty: '700 15px Manrope, system-ui, sans-serif', foot: '500 12px Manrope, system-ui, sans-serif'};
+  const mc = document.createElement("canvas").getContext("2d");
+  const wrap = (text, font, maxW) => {
+    mc.font = font; const words = String(text).split(/\s+/).filter(Boolean), lines = []; let cur = "";
+    for (const w of words) { const t = cur ? cur + " " + w : w; if (mc.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
+    if (cur) lines.push(cur); return lines.length ? lines : [""];
+  };
+  // 1) armar los renglones con su alto
+  const BOX = 16, TX = PAD + BOX + 12, RW = W - PAD - TX, rows = [];
+  let nItems = 0;
+  for (const s of sections) {
+    rows.push({t: "sec", s, h: 40});
+    s.items.forEach(([name, qty], i) => {
+      nItems++;
+      mc.font = F.qty; const qw = qty ? mc.measureText(qty).width : 0;
+      const x0 = s.plain ? PAD + 4 : TX, side = qty && qw <= RW * 0.42; // la cantidad entra a la derecha
+      const lines = wrap(name, F.item, (s.plain ? W - PAD - x0 : RW) - (side ? qw + 12 : 0));
+      const qlines = qty && !side ? wrap(qty, F.qty, RW) : [];
+      rows.push({t: "item", s, name: lines, qty, side, qlines, x0, last: i === s.items.length - 1, h: lines.length * 21 + qlines.length * 20 + 16});
+    });
+    rows.push({t: "gap", h: 10});
+  }
+  // 2) repartir en partes que no pasen de MAXH
+  const HEAD = 84, HEAD2 = 54, FOOT = 40, pages = [];
+  let cur = [], used = HEAD;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i], need = r.h + (r.t === "sec" && rows[i + 1] ? rows[i + 1].h : 0);
+    if (cur.length && r.t !== "gap" && used + need + FOOT > MAXH) {
+      pages.push(cur); cur = []; used = HEAD2;
+      if (r.t === "item") { cur.push({t: "sec", s: r.s, h: 40, cont: true}); used += 40; }
+    }
+    if (!(r.t === "gap" && !cur.length)) { cur.push(r); used += r.h; }
+  }
+  if (cur.length) pages.push(cur);
+  const d = new Date(), dd = ["dom","lun","mar","mié","jue","vie","sáb"][d.getDay()] + " " + d.getDate() + "/" + (d.getMonth() + 1);
+  const from = shopFrom(), td = todayIdx();
+  const sub = [`${nItems} ${nItems === 1 ? "cosa" : "cosas"}`, `para ${state.comensales}`, from > 0 ? `desde el ${DAYS[td].toLowerCase()}` : "", dd].filter(Boolean).join(" · ");
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
+  // 3) dibujar cada parte
+  return pages.map((pg, pi) => {
+    const first = pi === 0, H = Math.ceil((first ? HEAD : HEAD2) + pg.reduce((a, r) => a + r.h, 0) + FOOT);
+    const cv = document.createElement("canvas"); cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
+    const c = cv.getContext("2d"); c.scale(SCALE, SCALE); c.textBaseline = "alphabetic";
+    c.fillStyle = "#FFFFFF"; c.fillRect(0, 0, W, H);
+    c.fillStyle = ACC; c.fillRect(0, 0, W, 6);
+    let y;
+    const part = pages.length > 1 ? `${pi + 1}/${pages.length}` : "";
+    if (first) {
+      c.fillStyle = ACC; c.font = F.title; c.fillText("🛒 Lista de compras", PAD, 46);
+      if (part) { c.font = F.sub; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(part, W - PAD, 46); c.textAlign = "left"; }
+      c.font = F.sub; c.fillStyle = MUTED; c.fillText(wrap(sub, F.sub, W - PAD * 2)[0], PAD, 68); y = HEAD;
+    } else {
+      c.fillStyle = ACC; c.font = '700 19px Outfit, system-ui, sans-serif'; c.fillText("Lista de compras (sigue)", PAD, 36);
+      c.font = F.sub; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(part, W - PAD, 36); c.textAlign = "left"; y = HEAD2;
+    }
+    for (const r of pg) {
+      if (r.t === "sec") {
+        c.fillStyle = SOFT; rr(c, PAD - 6, y + 6, W - PAD * 2 + 12, 28, 8); c.fill();
+        c.fillStyle = ACC; c.font = F.sec; if ("letterSpacing" in c) c.letterSpacing = "0.6px";
+        c.fillText((r.s.name + (r.cont ? " (sigue)" : "")).toUpperCase(), PAD + 4, y + 25);
+        if ("letterSpacing" in c) c.letterSpacing = "0px";
+        if (!r.cont) { c.font = F.foot; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(String(r.s.items.length), W - PAD - 2, y + 25); c.textAlign = "left"; }
+      } else if (r.t === "item") {
+        const ty = y + 8 + 16;
+        if (!r.s.plain) { c.strokeStyle = MUTED; c.lineWidth = 1.4; rr(c, PAD + 1, ty - 13, BOX - 2, BOX - 2, 3.5); c.stroke(); }
+        else { c.fillStyle = MUTED; c.beginPath(); c.arc(PAD + 1 + 3, ty - 5, 2.6, 0, Math.PI * 2); c.fill(); }
+        c.fillStyle = INK; c.font = F.item; r.name.forEach((l, k) => c.fillText(l, r.s.plain ? PAD + 14 : r.x0, ty + k * 21));
+        c.font = F.qty;
+        if (r.qty && r.side) { c.textAlign = "right"; c.fillText(r.qty, W - PAD, ty); c.textAlign = "left"; }
+        r.qlines.forEach((l, k) => { c.fillStyle = INK; c.fillText(l, r.x0, ty + r.name.length * 21 + k * 20); });
+        if (!r.last) { c.strokeStyle = LINE; c.lineWidth = 1; c.beginPath(); c.moveTo(r.s.plain ? PAD + 14 : r.x0, y + r.h - 0.5); c.lineTo(W - PAD, y + r.h - 0.5); c.stroke(); }
+      }
+      y += r.h;
+    }
+    c.font = F.foot; c.fillStyle = MUTED; c.fillText("Menú de la Casa", PAD, H - 16);
+    const url = cv.toDataURL("image/png"), bin = atob(url.split(",")[1]), a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    const fname = "lista_de_compras_" + (d.getDate() + "-" + (d.getMonth() + 1)) + (part ? "_" + (pi + 1) + "de" + pages.length : "") + ".png";
+    return new File([a], fname, {type: "image/png"});
+  });
+}
+async function shareShopImage(){
+  const secs = shopImageSections();
+  if (!secs.length) return toast("No queda nada por comprar");
+  let files;
+  try { files = shopImageFiles(secs); } catch (err) { console.error(err); return toast("No se pudo armar la imagen"); }
+  // En el celu (y en lo táctil) abre la hoja de compartir del sistema, para elegir WhatsApp. En la compu, se descarga.
+  const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  if (touch && navigator.share && navigator.canShare && navigator.canShare({files})) {
+    try { await navigator.share({files}); return; }
+    catch (err) { if (err && err.name === "AbortError") return; console.warn(err); }
+  }
+  for (let i = 0; i < files.length; i++) await saveBlob(files[i], files[i].name, files.length > 1 ? `Imagen ${i + 1} de ${files.length} descargada` : "Imagen descargada: mandala por WhatsApp");
+}
+
 /* ================= v5: ingredientes en un solo lugar, tiempos, etiquetas ================= */
 const normTxt = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ ]+/g, " ").replace(/\s+/g, " ").trim();
 const PROD_STOP = new Set(["para","con","sin","los","las","del","de","la","el","una","uno","unos","unas","carne","bien","que","caja","lata","otro","otra","o","y","en"]);
@@ -4735,6 +4852,7 @@ document.addEventListener("click", async e => {
   if (t.id === "planPdf") return openPlanPDF();
   if (t.id === "remAll") { remOpen = !remOpen; return render(); }
   if (t.id === "pantryToggle") { pantryOpen = !pantryOpen; return render(); }
+  if (t.id === "shopImg") return shareShopImage();
   if (t.id === "shopPdf") { const keep = pdfOpts; pdfOpts = {menu: false, compras: true, recetas: "no"}; try { await exportPDF(); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } finally { pdfOpts = keep; } return; }
   if (t.id === "pastToggle") { pastOpen = !pastOpen; return render(); }
   if (t.dataset.cookslot) { const [ci, cf] = t.dataset.cookslot.split(":"), i = +ci, d = state.days[i], r = recById(d[cf]); if (r) openCook(r.id, slotPeople(i, cf), d[cf + "Salsa"], cf === "dinner" && feedsVianda(i) ? viandaN() : 0); return; }
