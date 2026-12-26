@@ -625,6 +625,7 @@ select,input,textarea{border-radius:10px}
 .stepl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .stepl li{display:grid;grid-template-columns:24px 1fr;gap:10px;line-height:1.55}
 .stepl li span{font-family:var(--display);font-weight:700;color:var(--accent)}
+.stepl.dots{gap:8px}
 .rtext{white-space:pre-wrap;line-height:1.55}
 .rfolds{margin-top:14px}
 .rfold{border-top:1px solid var(--line)}.rfold:last-child{border-bottom:1px solid var(--line)}
@@ -3346,10 +3347,10 @@ function renderModal(){
       ${modal.buy ? `<div class="rbuy">${buyPanel(d)}</div>` : ""}
       <div class="rcols"><div class="rcol"><h3 class="rsec rsecx">Ingredientes<button class="linkbtn" data-calcgo="equiv">🥄 Convertir medidas</button></h3>${ings}
           ${sides.length || recById(modal.side) ? `<h3 class="rsec">${pastaish(d) ? "Con salsa o guarnición" : "Va bien con"}</h3><div class="chips">${[...new Set([...sides, recById(modal.side)].filter(Boolean))].map(g => `<button class="chip" data-sidepick="${g.id}" aria-pressed="${modal.side === g.id}" title="${modal.side === g.id ? "Sacar" : "Sumar a ingredientes, compras y modo cocina"}">${modal.side === g.id ? "✓ " : "+ "}${esc(g.name)}</button>`).join("")}</div>` : ""}</div>
-        <div class="rcol">${d.before ? `<h3 class="rsec">Antes de empezar</h3><div class="rtext">${esc(d.before)}</div>` : ""}
+        <div class="rcol">${d.before ? `<h3 class="rsec">Antes de empezar</h3><ul class="stepl dots">${ledItems("before", d.before).map(x => `<li><span>•</span><div>${esc(x.t)}</div></li>`).join("")}</ul>` : ""}
           <h3 class="rsec${steps.length ? " rsecx" : ""}">Preparación${steps.length ? `<button class="linkbtn" data-cookgo="1">👩‍🍳 Ver en tarjetas</button>` : ""}</h3>${steps.length ? `<ol class="stepl">${steps.map((x, k) => `<li><span>${k + 1}</span><div>${esc(x)}</div></li>`).join("")}</ol>` : `<p class="hint">—</p>`}
-          ${d.serve ? `<h3 class="rsec">Para terminar y servir</h3><div class="rtext">${esc(d.serve)}</div>` : ""}
-          <div class="rfolds">${fold("Horarios", d.timeline ? `<ul class="tll">${ledItems("timeline", d.timeline).map(x => `<li><b>${esc(x.w ? normWhen(x.w) : "")}</b><span>${esc(x.t)}</span></li>`).join("")}</ul>` : "", false, d.timeline ? "qué va a cada hora" : "")}${fold("Tips", d.tips ? `<div class="rtext">${esc(d.tips)}</div>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz ? (d.fz.can === false ? "no conviene" : fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses")) : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
+          ${d.serve ? `<h3 class="rsec">Para terminar y servir</h3><ol class="stepl">${ledItems("serve", d.serve).map((x, k) => `<li><span>${k + 1}</span><div>${esc(x.t)}</div></li>`).join("")}</ol>` : ""}
+          <div class="rfolds">${fold("Horarios", d.timeline ? `<p class="hint" style="margin:0 0 8px">Contando desde que arrancás. En «Cocinar» hay un reloj que te avisa en cada horario.</p><ul class="tll">${ledItems("timeline", d.timeline).map(x => `<li><b>${esc(x.w ? tlLabel(x.w) : "")}</b><span>${esc(x.t)}</span></li>`).join("")}</ul>` : "", false, d.timeline ? "qué va a cada hora" : "")}${fold("Tips", d.tips ? `<ul class="stepl dots">${ledItems("tips", d.tips).map(x => `<li><span>•</span><div>${esc(x.t)}</div></li>`).join("")}</ul>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz ? (d.fz.can === false ? "no conviene" : fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses")) : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
   } else {
     body = `<div class="head edhead"><h2>${d.id ? "Editar receta" : "Nueva receta"}</h2><button class="btn small" id="mCancel">Cancelar</button><button class="btn small primary" id="mSave">Guardar</button></div>
       ${modal.error ? `<div class="err">${esc(modal.error)}</div>` : ""}
@@ -3434,6 +3435,13 @@ function normWhen(w){
   if ((m = w.match(/^(\d{1,2})[.,h](\d{2})$/i))) return hm(m[1], m[2]);
   if ((m = w.match(/^(\d{1,3})$/))) return Number(m[1]) <= 12 ? m[1] + ":00" : hm(0, m[1]);
   return w;
+}
+/* para mostrar: 0:00 → «Al arrancar», 1:30 → «1 h 30», 4:00 a 5:00 → «4 a 5 h» */
+function tlLabel(w){
+  w = normWhen(w); const one = x => { const m = x.match(/^(\d+):(\d{2})$/); if (!m) return null; const h = +m[1], mi = +m[2]; return h ? h + " h" + (mi ? " " + mi : "") : mi ? mi + " min" : "0"; };
+  const r = w.match(/^(\d+:\d{2})\s*a\s*(\d+:\d{2})$/);
+  if (r) { const a = one(r[1]), b = one(r[2]); return a && b ? (a.endsWith(" h") && b.endsWith(" h") ? a.slice(0, -2) + " a " + b : a + " a " + b) : w; }
+  const o = one(w); return o === "0" ? "Al arrancar" : o || w;
 }
 const ledItems = (k, s) => linesOf(s).map(stripBullet).filter(Boolean).map(t => LED[k].tl ? tlSplit(t) : {w: "", t});
 function ledText(k, items){
@@ -4846,7 +4854,7 @@ function renderCookInner(){
         ${durs.length ? `<div class="ck-timers-add">${durs.map(d => `<button class="btn primary ck-tbtn" data-addtimer="${d.mins}" data-tname="${esc(s.title || "Paso " + n)}">⏱ ${esc(fmtMin(d.mins))}</button>`).join("")}</div>` : ""}`;
     }
   }
-  const tl = ledItems("timeline", r.timeline).map(x => { const w = normWhen(x.w), m = w.match(/^(\d+):(\d{2})/); return {label: w, text: x.t, at: m ? Number(m[1]) * 60 + Number(m[2]) : null}; });
+  const tl = ledItems("timeline", r.timeline).map(x => { const w = normWhen(x.w), m = w.match(/^(\d+):(\d{2})/); return {label: tlLabel(x.w), text: x.t, at: m ? Number(m[1]) * 60 + Number(m[2]) : null}; });
   const timers = cook.timers.filter(t => !t.dismissed);
   $("#cookRoot").innerHTML = `<div class="cook" role="dialog" aria-modal="true" aria-label="Modo cocina">
     <div class="ck-top"><div class="ck-name">${esc(r.name)}${recById(cook.side) ? ` <span style="opacity:.7">+ ${esc(recById(cook.side).name)}</span>` : ""}</div>
