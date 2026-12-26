@@ -1938,11 +1938,22 @@ function asadoCalc(a){
   if (a.fuego === "carbon") add("Fuego", "carbon", "Carbón", carbon * 1000, "g"); else add("Fuego", "lena", "Leña", carbon * 2000, "g");
   return {items, people, kgCarne, prender: kgCarne > 8 ? 90 : 60, g, gc};
 }
+const ASADO_C = "Carnicería / granja / pescadería";
+const ASADO_PROD = {tira: ["Tira de asado", ASADO_C, "g", "g"], vacio: ["Vacío", ASADO_C, "g", "g"], pollo: ["Pollo trozado", ASADO_C, "g", "g"], chinch: ["Chinchulines", ASADO_C, "g", "g"], molleja: ["Mollejas", ASADO_C, "g", "g"],
+  chorizo: ["Chorizo parrillero", ASADO_C, "unidad", "unidades"], morcilla: ["Morcilla", ASADO_C, "unidad", "unidades"], provo: ["Provoleta", "Fiambrería", "unidad", "unidades"], pan: ["Pan", "Almacén", "g", "g"],
+  ens: ["Verdura para ensaladas", "Verdulería", "g", "g"], vino: ["Vino", "Almacén", "botella", "botellas"], cerveza: ["Cerveza", "Almacén", "ml", "ml"], gaseosa: ["Gaseosa", "Almacén", "botella", "botellas"],
+  agua: ["Agua", "Almacén", "botella", "botellas"], hielo: ["Hielo", "Almacén", "bolsa", "bolsas"], carbon: ["Carbón", "Otro", "g", "g"], lena: ["Leña", "Otro", "g", "g"]};
+/* la compra del asado agrupada por comercio, en el mismo orden que la lista de Compras */
+function asadoShops(r){ const out = []; for (const shop of SHOPS) { const l = r.items.filter(it => (ASADO_PROD[it.key] || [])[1] === shop); if (l.length) out.push([shop, l]); } return out; }
+const shopShort = shop => shop.startsWith("Carnicería") ? "Carnicería" : shop;
 const asadoQty = it => it.u === "g" ? (it.q >= 1000 ? (Math.ceil(it.q / 100) / 10).toLocaleString("es-AR") + " kg" : Math.ceil(it.q / 50) * 50 + " g") : it.u === "un" ? it.q + "" : it.u === "l" ? it.q + " l" : it.q + "";
 function asadoText(r, a){
-  const L = ["🔥 *Asado para " + r.people + "* (" + a.ad + " adultos" + (a.ch ? ", " + a.ch + " chicos" : "") + ")"];
-  let grp = ""; for (const it of r.items) { if (it.grp !== grp) { grp = it.grp; L.push("", "*" + grp + "*"); } L.push("• " + it.name + ": " + asadoQty(it) + (it.txt && it.u !== "g" ? " " + it.txt : "")); }
-  L.push("", "Prender el fuego " + r.prender + " min antes de comer.");
+  // mismo formato que «Compartir lista»: título, comercios y lo que falta comprar (lo tildado no va)
+  const ck = a.checked || {};
+  const L = ["*Asado para " + r.people + "* (" + a.ad + (a.ad === 1 ? " adulto" : " adultos") + (a.ch ? ", " + a.ch + (a.ch === 1 ? " chico" : " chicos") : "") + ")"];
+  for (const [shop, l] of asadoShops(r)) { const left = l.filter(it => !ck[it.key]); if (!left.length) continue;
+    L.push("", "*" + shopShort(shop) + "*"); left.forEach(it => L.push("• " + it.name + ": " + asadoQty(it) + (it.txt && it.u !== "g" ? " " + it.txt : ""))); }
+  L.push("", "_Prender el fuego " + r.prender + " min antes de comer._");
   return L.join("\n");
 }
 function renderAsado(){
@@ -1950,10 +1961,9 @@ function renderAsado(){
   const a = asado, r = asadoCalc(a);
   const tog = (k, l) => `<button class="chip" data-asot="${k}" aria-pressed="${!!a[k]}">${l}</button>`;
   const stepper = (k, l) => `<div class="serv"><span>${l}</span><button class="iconbtn" data-asostep="${k}:-1" aria-label="Menos">−</button><span class="num">${a[k]}</span><button class="iconbtn" data-asostep="${k}:1" aria-label="Más">+</button></div>`;
-  let list = "", grp = "";
-  for (const it of r.items) { if (it.grp !== grp) { if (grp) list += `</div>`; grp = it.grp; list += `<div class="asogrp"><h4>${esc(grp)}</h4>`; }
-    list += `<div class="asorow"><span>${esc(it.name)}${it.txt ? `<small class="hint"> · ${esc(it.txt)}</small>` : ""}</span><b>${esc(asadoQty(it))}</b></div>`; }
-  if (grp) list += `</div>`;
+  const ck = a.checked || {}, pend = r.items.filter(it => !ck[it.key]).length;
+  const list = asadoShops(r).map(([shop, l]) => `<section class="shop"><h3><span>${esc(shop)}</span><span class="cnt">${l.filter(it => !ck[it.key]).length || "✓"}</span></h3>${l.map(it => `<label class="item${ck[it.key] ? " done" : ""}"><input type="checkbox" data-asock="${it.key}"${ck[it.key] ? " checked" : ""}>
+      <span class="ibody"><span class="n">${esc(it.name)}</span>${it.txt ? `<span class="u">${esc(it.txt)}</span>` : ""}</span><span class="qcol"><span class="q">${esc(asadoQty(it))}</span></span></label>`).join("")}</section>`).join("");
   setCalcRoot(`<div class="backdrop" id="calcBackdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Calculadora de asado" style="width:min(760px,100%)">
     <div class="head"><h2>🔥 Calculadora de asado</h2><button class="btn small" id="calcClose">Cerrar</button></div>
     <div style="display:flex;gap:18px;flex-wrap:wrap">${stepper("ad", "Adultos")}${stepper("ch", "Chicos")}</div>
@@ -1963,26 +1973,26 @@ function renderAsado(){
     <div class="calcres"><div><span class="hint">Carne y achuras</span><b>${r.kgCarne.toLocaleString("es-AR", {maximumFractionDigits: 1})} kg</b><span class="hint">crudo, como se compra</span></div>
       <div><span class="hint">Carne por adulto</span><b>${r.g} g</b><span class="hint">chicos ${r.gc} g · achuras y chorizos aparte</span></div>
       <div><span class="hint">Prender el fuego</span><b>${r.prender} min antes</b><span class="hint">de sentarse a comer</span></div></div>
-    <div class="asolist">${list}</div>
-    <div class="btnrow"><button class="btn primary" id="asoSave">🎉 Guardar como especial</button><button class="btn" id="asoCopy">Copiar la compra</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(asadoText(r, a))}">Abrir WhatsApp</a></div>
-    <p class="hint" style="margin:0">«Guardar como especial» crea «Asado para ${r.people}» en Especiales: ahí tenés la lista de compras por comercio, y el PDF. La carne pierde 25-35 % en la parrilla: estas cantidades ya lo tienen en cuenta.</p>${calcExtras("asado")}</div></div>`);
+    <div class="sptitle"><h3 class="rsec" style="margin:0">🛒 Lista de compras <span class="hint" style="font-family:var(--body);font-weight:500">· para ${r.people} · ${pend} por comprar</span></h3>${pend < r.items.length ? `<button class="linkbtn" id="asoUncheck">Desmarcar todo</button>` : ""}</div>
+    <div class="shopgrid" style="columns:1">${list}</div>
+    <div class="btnrow"><button class="btn primary" id="asoShare">📲 Compartir la compra</button><button class="btn" id="asoCopy">Copiar la compra</button><button class="btn" id="asoWeek">🛒 Sumar a la compra de la semana</button><button class="btn" id="asoSave">🎉 Guardar como especial</button></div>
+    <p class="hint" style="margin:0">Tildá lo que ya tenés: no va en lo que compartís. «Sumar a la compra de la semana» la pasa a Compras y la guarda como «Asado para ${r.people}» en Especiales, donde también podés imprimirla. La carne pierde 25-35 % en la parrilla: estas cantidades ya lo tienen en cuenta.</p>${calcExtras("asado")}</div></div>`);
 }
-function asadoToSpecial(){
+function asadoToSpecial(toWeek){
   const a = asado, r = asadoCalc(a);
-  const C = "Carnicería / granja / pescadería";
-  const P = {tira: ["Tira de asado", C, "g", "g"], vacio: ["Vacío", C, "g", "g"], pollo: ["Pollo trozado", C, "g", "g"], chinch: ["Chinchulines", C, "g", "g"], molleja: ["Mollejas", C, "g", "g"],
-    chorizo: ["Chorizo parrillero", C, "unidad", "unidades"], morcilla: ["Morcilla", C, "unidad", "unidades"], provo: ["Provoleta", "Fiambrería", "unidad", "unidades"], pan: ["Pan", "Almacén", "g", "g"],
-    ens: ["Verdura para ensaladas", "Verdulería", "g", "g"], vino: ["Vino", "Almacén", "botella", "botellas"], cerveza: ["Cerveza", "Almacén", "ml", "ml"], gaseosa: ["Gaseosa", "Almacén", "botella", "botellas"],
-    agua: ["Agua", "Almacén", "botella", "botellas"], hielo: ["Hielo", "Almacén", "bolsa", "bolsas"], carbon: ["Carbón", "Otro", "g", "g"], lena: ["Leña", "Otro", "g", "g"]};
+  const P = ASADO_PROD;
   const pid = ([name, shop, unit, plural]) => { let p = state.products.find(x => x.name.toLowerCase() === name.toLowerCase()); if (!p) { p = {id: newId("p", state.products), name, shop, unit, plural}; state.products.push(p); } return p.id; };
   const rows = r.items.map(it => ({q: Math.round((it.key === "cerveza" ? it.q * 1000 : it.q) * 100) / 100, u: it.u === "g" ? "g" : "", name: it.name.toLowerCase() + (it.txt ? " (" + it.txt + ")" : ""), p: pid(P[it.key])}));
   const name = "Asado para " + r.people;
   let rec = state.recipes.find(x => x.name === name);
-  const data = {cat: "Carne", name, serves: r.people, rows, special: true, sp: {people: r.people, addToWeek: false, checked: {}}, fav: false, tags: [],
+  const ck = a.checked || {}, spCk = {}; r.items.forEach(it => { if (ck[it.key]) spCk[pid(P[it.key])] = true; });
+  const data = {cat: "Carne", name, serves: r.people, rows, special: true, sp: {people: r.people, addToWeek: !!toWeek, checked: spCk}, fav: false, tags: [],
     prep: "1. Prendé el fuego " + r.prender + " minutos antes de comer.\n2. Cuando haya brasa pareja, empezá por lo que más tarda (tira y vacío, 1 h 30 a 2 h a fuego suave) y el pollo.\n3. Achuras y chorizos van primero a la mesa, como entrada.\n4. La provoleta, al final, unos minutos de cada lado.",
     before: "Calculado para " + a.ad + " adultos" + (a.ch ? " y " + a.ch + " chicos" : "") + " (" + r.g + " g de carne por adulto).", serve: "", timeline: "", tips: "", note: "", link: "", tTotal: null, tActive: null, tNote: "", prev: {when: "", text: ""}};
   if (rec) Object.assign(rec, data); else { rec = {id: newId("r", state.recipes), ...data}; state.recipes.push(rec); }
-  save(); closeCalc(); tab = "especiales"; lsSet(LS_TAB, tab); spSel = rec.id; render(); window.scrollTo(0, 0); toast("Guardado en Especiales: " + name);
+  if (toWeek) for (const it of r.items) if (ck[it.key]) state.checked[pid(P[it.key])] = true; // lo que ya tenés no aparece por comprar
+  save(); closeCalc(); tab = toWeek ? "compras" : "especiales"; lsSet(LS_TAB, tab); spSel = rec.id; render(); window.scrollTo(0, 0);
+  toast(toWeek ? "Sumado a la compra de la semana: " + name : "Guardado en Especiales: " + name);
 }
 /* ---------- calculadoras: menú, reglas ajustables y notas ---------- */
 const CALC_PARAMS = {
@@ -2495,7 +2505,7 @@ function whatsappText(includeDone, ev, people, checkedMap, sid){
   const checked = ev ? (checkedMap || spOf(ev).checked) : state.checked;
   const sd = ev && recById(sid) && sid !== ev.id ? recById(sid) : null;
   const g = ev ? computeShopping([{r: ev, people: ppl, label: ev.name}, ...(sd ? [{r: sd, people: ppl, label: sd.name}] : [])]) : shopping();
-  const lines = [ev ? "*" + ev.name + (sd ? " + " + sd.name : "") + "* (para " + ppl + " personas)" : "*Lista de compras* (para " + state.comensales + " personas)"];
+  const lines = [ev ? "*" + ev.name + (sd ? " + " + sd.name : "") + "* (para " + ppl + (ppl === 1 ? " persona)" : " personas)") : "*Lista de compras* (para " + state.comensales + (state.comensales === 1 ? " persona)" : " personas)")];
   for (const shop of SHOPS) {
     const list = (g[shop] || []).filter(x => includeDone || !checked[x.p.id]).sort((x, y) => x.p.name.localeCompare(y.p.name, "es"));
     if (!list.length) continue;
@@ -3023,14 +3033,13 @@ function viewEspeciales(){
         <div class="more"><button class="iconbtn" id="spMore" aria-label="Más opciones" aria-expanded="${openMenu === "sp"}">⋯</button>${openMenu === "sp" ? `<div class="menu" role="menu">
           <button role="menuitem" id="spDone">✓ La hicimos (anotar en el historial)</button>
           <button role="menuitem" id="spPdf">🖨️ Imprimir la compra y la receta</button>
-          <button role="menuitem" id="spShare">📲 Compartir la compra</button>
-          <button role="menuitem" id="spCopy">Copiar la compra</button>
           <button role="menuitem" data-spec="${r.id}">Quitar de especiales</button></div>` : ""}</div></div></div>
     ${r.prev && r.prev.when ? `<p class="rnote">⏰ ${r.prev.when === "noche" ? "La noche anterior" : "Unas horas antes"}: ${esc(r.prev.text)}</p>` : ""}
     <div class="rppl"><span>Para</span><button class="iconbtn" id="spMinus" aria-label="Uno menos">−</button><b>${sp.people}</b><button class="iconbtn" id="spPlus" aria-label="Uno más">+</button><span>personas</span><span class="hint">· la receta es para ${serves(r)}</span></div>
     <div class="frow" style="margin:12px 0"><div><b>Sumar a la compra de la semana</b><small>Sus ingredientes van a la lista de Compras</small></div><button class="sw" role="switch" aria-checked="${!!sp.addToWeek}" id="spWeekSw" aria-label="Sumar a la compra de la semana"></button></div>
     <div class="sptitle"><h3 class="rsec" style="margin:0">Compras <span class="hint" style="font-family:var(--body);font-weight:500">· ${pend} por comprar${cs.n ? " · aprox. " + money(cs.tot) : ""}</span></h3>${all.some(x => sp.checked[x.p.id]) ? `<button class="linkbtn" id="spUncheck">Desmarcar todo</button>` : ""}</div>
     <div class="shopgrid">${shopListHTML(g, sp.checked, "sp:" + r.id) || `<p class="hint">Ningún ingrediente está vinculado a un producto.</p>`}</div>
+    ${all.length ? `<div class="btnrow" style="margin-top:10px"><button class="btn primary" id="spShare">📲 Compartir la compra</button><button class="btn" id="spCopy">Copiar la compra</button></div>` : ""}
 `;
 }
 function toggleSpecial(id){
@@ -3234,10 +3243,10 @@ function buyPanel(d){
   if (!all.length) return `<div class="hint">Ningún ingrediente está vinculado a un producto: no hay nada para comprar.</div>`;
   const inWeek = state.extra.find(x => x.rid === r.id);
   const cs = costSummary(g);
-  return `<div class="buybox"><div class="hint" style="margin-bottom:6px"><b>Comprar para esta receta</b> · ${pend} por comprar · para ${modal.people}${cs.n ? ` · <b>💲 ${money(cs.tot)}</b>${cs.miss ? ` (${cs.miss} sin precio)` : ""}` : ""}</div>
+  const mpd = isMP(d), np = mpd ? nfmt(modal.people / serves(d)) + (modal.people / serves(d) === 1 ? " tanda" : " tandas") : modal.people + (modal.people === 1 ? " persona" : " personas");
+  return `<div class="buybox"><div class="hint" style="margin-bottom:6px"><b>Lista de compras para ${np}</b> · ${pend} por comprar${cs.n ? ` · <b>💲 ${money(cs.tot)}</b>${cs.miss ? ` (${cs.miss} sin precio)` : ""}` : ""}<br>Cambiá ${mpd ? "las tandas" : "las personas"} con − y + de arriba y la lista se recalcula. Tildá lo que ya tenés: no va en lo que compartís.</div>
     <div class="shopgrid" style="columns:1">${shopListHTML(g, ck, "buy")}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="mBuyCopy">Copiar la compra</button>
-      <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false, r, modal.people, ck, modal.side))}">Mandar por WhatsApp</a>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn small primary" id="mBuyShare">📲 Compartir la compra</button><button class="btn small" id="mBuyCopy">Copiar la compra</button><button class="btn small" id="mBuyPdf">🖨️ Imprimir la compra</button>
       ${r.id ? `<button class="btn small" id="mBuyWeek">${inWeek ? "Quitar de la compra de la semana" : "Sumar a la compra de la semana"}</button>` : ""}</div>
     ${inWeek ? `<div class="hint" style="margin-top:4px">Ya está sumada a la compra de la semana para ${inWeek.people}.</div>` : ""}</div>`;
 }
@@ -3266,7 +3275,7 @@ function renderModal(){
     body = `<div class="rtop"><button class="iconbtn" id="mClose" aria-label="Cerrar">✕</button><span class="sp"></span>${starBtn(recById(d.id) || d)}<div class="rmore"><button class="iconbtn" id="mMore" aria-label="Más opciones de la receta" aria-expanded="${!!modal.more}">⋯</button>${modal.more ? `<div class="menu" role="menu">${menuItems}</div>` : ""}</div></div>
       <div class="rhead"><div class="rmeta">${esc(meta.join(" · "))}</div><h2 class="rtitle">${esc(d.name)}</h2>
         ${lmx || n ? `<div class="hint">${[lmx ? `La hicieron ${agoText(daysAgo(lmx.date))}` : "", n ? `en el menú esta semana` : ""].filter(Boolean).join(" · ")}</div>` : ""}</div>
-      <div class="racts"><button class="btn primary" id="mCook">👩‍🍳 Cocinar</button><button class="btn" id="mBuy" aria-pressed="${!!modal.buy}">🛒 Comprar</button></div>
+      <div class="racts"><button class="btn primary" id="mCook">👩‍🍳 Cocinar</button><button class="btn" id="mBuy" aria-pressed="${!!modal.buy}">🛒 Lista de compras</button></div>
       <div class="rppl"><span>Para</span><button class="iconbtn" id="mPm" aria-label="Menos">−</button><b>${mpd ? nfmt(f) : modal.people}</b><button class="iconbtn" id="mPp" aria-label="Más">+</button><span>${mpd ? (f === 1 ? "tanda" : "tandas") : modal.people === 1 ? "persona" : "personas"}</span>${!mpd && modal.people !== serves(d) ? `<span class="hint">· la receta es para ${serves(d)}</span>` : ""}${cost.tot > 0 ? `<span class="hint">· aprox. ${money(cost.tot)}</span>` : ""}</div>
       ${modal.fz ? `${d.fz && d.fz.can === false ? `<p class="warnline">Ojo: según su ficha, esta receta no conviene congelarla.</p>` : ""}<div class="saveform"><span>🧊 ${mpd ? "¿Cuánto guardaste?" : "¿Cuántas porciones congelaste?"}${d.fz && d.fz.can !== false ? ` <span class="hint">(dura ${fzMonths(d)} ${fzMonths(d) === 1 ? "mes" : "meses"})</span>` : ""}</span><input id="mFzN" type="number" min="1" step="1" value="${mpd ? mpQ(d) * f : modal.vn || state.comensales}" style="max-width:80px">${mpd ? `<span class="hint">${esc(d.mp.u)}</span>` : ""}<button class="btn small primary" id="mFzSave">Guardar en el freezer</button></div>` : ""}
       ${modal.vn ? `<p class="rnote">🍱 Incluye ${modal.vn} ${modal.vn === 1 ? "porción" : "porciones"} para la vianda de mañana.</p>` : ""}
@@ -4160,6 +4169,12 @@ async function exportPDF(){
   const fname = (!pdfOpts.menu && pdfOpts.compras && !ids.length) ? "lista_de_compras.pdf" : (!pdfOpts.menu && !pdfOpts.compras && mode === "favoritos") ? "mis_recetas_favoritas.pdf" : (!pdfOpts.menu && !pdfOpts.compras && mode === "todas") ? "recetario.pdf" : "menu_semanal.pdf";
   await pdfFinish(k, fname);
 }
+async function exportBuyPDF(r, people, sid){ // la compra de una receta suelta, para las personas elegidas
+  if (!window.jspdf) return toast("No se pudo cargar el generador de PDF. Revisá la conexión a internet.");
+  const k = pdfKit(), sd = recById(sid) && sid !== r.id ? recById(sid) : null, name = r.name + (sd ? " + " + sd.name : "");
+  pdfShopping(k, name, `Compras para ${people} ${people === 1 ? "persona" : "personas"}`, computeShopping(modalEntries(r, people)), state.pantry.length ? [{name: "Revisar en casa", items: state.pantry.map(p => [p.name, ""]), plain:true}] : []);
+  await pdfFinish(k, "compra_" + name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".pdf");
+}
 async function exportSpecialPDF(r){
   if (!window.jspdf) return toast("No se pudo cargar el generador de PDF. Revisá la conexión a internet.");
   const k = pdfKit(), sp = spOf(r);
@@ -4784,8 +4799,11 @@ document.addEventListener("click", async e => {
     if (t.dataset.asoap) { asado.ap = t.dataset.asoap; return keep(); }
     if (t.dataset.asofu) { asado.fuego = t.dataset.asofu; return keep(); }
     if (t.dataset.asostep) { const [k, d] = t.dataset.asostep.split(":"); asado[k] = Math.max(k === "ad" ? 1 : 0, Math.min(200, asado[k] + Number(d))); return keep(); }
-    if (t.id === "asoCopy") { try { await navigator.clipboard.writeText(asadoText(asadoCalc(asado), asado)); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Mandar por WhatsApp»"); } return; }
-    if (t.id === "asoSave") return asadoToSpecial();
+    if (t.id === "asoCopy") { try { await navigator.clipboard.writeText(asadoText(asadoCalc(asado), asado)); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Compartir la compra»"); } return; }
+    if (t.id === "asoSave") return asadoToSpecial(false);
+    if (t.id === "asoWeek") return asadoToSpecial(true);
+    if (t.id === "asoShare") return shareText(asadoText(asadoCalc(asado), asado));
+    if (t.id === "asoUncheck") { asado.checked = {}; return keep(); }
   }
   if (calc) {
     if (t.id === "calcClose") return closeCalc();
@@ -4827,7 +4845,9 @@ document.addEventListener("click", async e => {
   if (t.id === "mCook" || (t.dataset.cookgo && modal && !modal.edit)) { openCook(modal.draft.id, modal.people, modal.side, modal.vn); return; }
   if (t.id === "mPdf") { try { await exportRecipePDF(recById(modal.draft.id) || modal.draft, modal.people, modal.side); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } return; }
   if (t.id === "mBuy" || t.id === "mBuy2") { e.preventDefault(); modal.buy = !modal.buy; return renderModal(); }
-  if (t.id === "mBuyCopy") { const r = recById(modal.draft.id) || modal.draft; const txt = whatsappText(false, r, modal.people, modal.checked || {}, modal.side); try { await navigator.clipboard.writeText(txt); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Mandar por WhatsApp»"); } return; }
+  if (t.id === "mBuyShare") { const r = recById(modal.draft.id) || modal.draft; return shareText(whatsappText(false, r, modal.people, modal.checked || {}, modal.side)); }
+  if (t.id === "mBuyPdf") { try { await exportBuyPDF(recById(modal.draft.id) || modal.draft, modal.people, modal.side); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } return; }
+  if (t.id === "mBuyCopy") { const r = recById(modal.draft.id) || modal.draft; const txt = whatsappText(false, r, modal.people, modal.checked || {}, modal.side); try { await navigator.clipboard.writeText(txt); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Compartir la compra»"); } return; }
   if (t.id === "mBuyWeek") { const id = modal.draft.id, i = state.extra.findIndex(x => x.rid === id);
     if (i >= 0) { state.extra.splice(i, 1); toast("Ya no se suma a la semana"); } else { state.extra.push({rid: id, people: modal.people}); if (recById(modal.side)) state.extra.push({rid: modal.side, people: modal.people}); toast("Sumada a la compra de la semana (" + modal.people + " personas)"); }
     save(); render(); return renderModal(); }
@@ -5053,6 +5073,7 @@ document.addEventListener("change", e => {
   if (t.id === "mSide" && modal) { modal.side = t.value || null; modal.checked = {}; return renderModal(); }
   if (t.dataset.day !== undefined) { setSlot(+t.dataset.day, t.dataset.field, t.value || null); save(); render(); return; }
   if (t.id === "prepAdd") { if (t.value && !state.preps.includes(t.value)) { state.preps.push(t.value); save(); toast("Agregado: " + recById(t.value).name); } render(); return; }
+  if (t.dataset.asock !== undefined && asado) { asado.checked = {...(asado.checked || {})}; if (t.checked) asado.checked[t.dataset.asock] = true; else delete asado.checked[t.dataset.asock]; state.asadoPrefs = {...asado}; save(); renderAsado(); return; }
   if (t.dataset.check !== undefined) {
     const sc = t.dataset.scope || "week";
     const map = sc === "buy" ? (modal ? (modal.checked || (modal.checked = {})) : null) : sc.startsWith("sp:") ? (recById(sc.slice(3)) ? spOf(recById(sc.slice(3))).checked : null) : state.checked;
