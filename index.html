@@ -472,9 +472,10 @@ select,input,textarea{border-radius:10px}
 .slot .sg{font-weight:400;color:var(--muted)}
 .slot.se .sn{font-weight:400;color:var(--muted);font-style:italic}
 .slot.so .sn{font-weight:400;color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
-.planmeals{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;max-width:420px}
-.planmeals .chip{justify-content:center;text-align:center}
-.planmeals .chip[aria-pressed="false"]{text-decoration:line-through;color:var(--muted)}
+.planmeals{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;max-width:520px}
+.planmeals .twbtn.off{background:none;border-style:dashed}
+.planmeals .twbtn.off b{text-decoration:line-through;color:var(--muted)}
+.planmore{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:10px}
 .planmeals b{font-size:.88rem}
 .slot.sv .sn{color:var(--accent)}
 .tgs{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
@@ -811,7 +812,7 @@ let recFilter = {cat:"Todas", q:"", tag:"", quick:false};
 let haveEdit = null;
 let showDone = true;
 let showWhere = false;
-let histOpen = false, histAll = false, planOpen = false, lastFilled = [], sideAll = false;
+let histOpen = false, histAll = false, planOpen = false, lastFilled = [], sideAll = false, planMore = false;
 let saveOpen = false, savedConfirm = null; // {id, kind:"load"|"del"}
 
 /* ---------- guardado ---------- */
@@ -2380,6 +2381,8 @@ function viewEnCasa(){
 }
 function weekEntries(from = 0){
   const e = menuSlots(from).map(sl => { const r0 = recById(sl.rid), people = sl.people || state.comensales; return {r: isAsadoRec(r0) ? asadoWeekRecipe(r0, people) : r0, people, label: r0.name}; });
+  if (state.shopNextOn && !viewNext && state.nextWeek && daysHaveContent(state.nextWeek.days)) { const nd = state.nextWeek.days.slice(); nd.nextMon = !!state.nextWeek.nextMon;
+    for (const sl of slotsOf(nd, [], state.comensales, viandaN(), 0)) { const r0 = recById(sl.rid), people = sl.people || state.comensales; e.push({r: isAsadoRec(r0) ? asadoWeekRecipe(r0, people) : r0, people, label: r0.name + " (semana que viene)"}); } }
   for (const r of specials()) if (spOf(r).addToWeek) e.push({r, people: spOf(r).people, label: r.name + " (especial)"});
   for (const x of state.extra) { const r = recById(x.rid); if (r) e.push({r, people: x.people, label: r.name + " (extra)"}); }
   return e.concat(snackEntries());
@@ -3037,26 +3040,30 @@ function planMealsRow(o){
     const cell = f => { if (!meals.includes(f)) return "<span></span>"; const L = f === "lunch" ? "Almuerzo" : "Cena";
       if (f === "lunch" && vi(i)) return `<span class="hint">🍱 vianda</span>`;
       if (slotPast(i, f)) return `<span class="hint">ya pasó</span>`;
-      const on = !d[f + "Off"]; return `<button class="chip" data-planoff="${i}:${f}" aria-pressed="${on}" aria-label="${DAYS[i]} ${L.toLowerCase()}: ${on ? "se arma" : "no cocinamos"}">${L}</button>`; };
+      const on = !d[f + "Off"], cur = recById(d[f]);
+      return `<button class="twbtn pm${on ? "" : " off"}" data-planoff="${i}:${f}" aria-pressed="${on}" aria-label="${DAYS[i]} ${L.toLowerCase()}: ${on ? (cur ? cur.name : "se arma") : "no cocinamos"}"><b>${L}</b><small>${on ? (cur ? esc(cur.name) : "para armar") : "no cocinamos"}</small></button>`; };
     const dt = new Date(mon); dt.setDate(mon.getDate() + i);
     rows.push(`<b>${DAYS[i].slice(0, 3)} ${dt.getDate()}</b>${cell("lunch")}${cell("dinner")}`); });
-  return rows.length ? `<div class="planrow" style="display:block"><span class="hint">Qué comidas armo · tocá una para sacarla (ya pasó, salen, hay un evento): no se arma ni se compra</span><div class="planmeals" style="margin-top:6px">${rows.join("")}</div></div>` : "";
+  return rows.length ? `<div class="planrow" style="display:block"><span class="hint">Tocá una comida para sacarla si salen o hay un evento: no se arma ni se compra. Tocala de nuevo para volver a ponerla.</span><div class="planmeals" style="margin-top:6px">${rows.join("")}</div></div>` : "";
 }
 function planPanel(){
   const o = state.planner, chip = (id, on, label, title) => `<button class="chip" id="${id}" aria-pressed="${!!on}"${title ? ` title="${esc(title)}"` : ""}>${label}</button>`;
   const seg = (name, val, label) => `<button class="chip" data-plan="${name}" data-val="${val}" aria-pressed="${o[name] === val}">${label}</button>`;
-  const n = planSlots(o).length;
-  return `<section class="planbox"><p class="hint" style="margin:0">Con la semana tipo, cada día respeta su regla (ej.: lunes pastas, viernes pizza) y marca los almuerzos que salen de la cena anterior (🍱 vianda).</p><div class="toolbar" style="margin:0"><h3 style="margin-right:auto">✨ Armame la semana</h3><button class="btn small" id="planClose">Cerrar</button></div>
+  const n = planSlots(o).length, all = planSlots(Object.assign({}, o, {fill: "todo"})).length;
+  const prefs = [o.fav ? "tus favoritas" : "", o.recent ? "sin repetir lo de las últimas semanas" : "", o.quick ? "rápidas de lunes a viernes" : "", o.useTpl ? "tu semana tipo" : "", ...o.tags].filter(Boolean);
+  const more = planMore ? `<div class="planmore">
     <div class="planrow"><span class="hint">Completar</span>${seg("fill","huecos","Solo lo que está vacío")}${seg("fill","todo","Toda la semana (reemplaza)")}</div>
     <div class="planrow"><span class="hint">Comidas</span>${seg("meals","ambas","Almuerzo y cena")}${seg("meals","cenas","Solo cenas")}${seg("meals","almuerzos","Solo almuerzos")}</div>
     <div class="planrow"><span class="hint">Preferir</span>${chip("planFav", o.fav, "★ Favoritas")}${chip("planRecent", o.recent, "↻ No repetir lo de las últimas semanas", "Usa el historial")}${chip("planQuick", o.quick, "⏱ Rápidas de lunes a viernes", "Hasta 40 min")}
       ${state.tags.map(t => `<button class="chip tagchip" data-plantag="${esc(t)}" aria-pressed="${o.tags.includes(t)}">${esc(t)}</button>`).join("")}</div>
-    <div class="planrow"><span class="hint">Semana tipo</span><button class="chip" id="planTpl" aria-pressed="${!!o.useTpl}">📅 Usar mi semana tipo</button><button class="btn small" id="tplEdit">${tplOpen ? "Cerrar" : "Editar semana tipo"}</button>${!tplOpen ? `<span class="hint tplsum">${tplSummary()}</span>` : ""}</div>
-    ${tplOpen ? tplEditor() : ""}
+    <div class="planrow"><span class="hint">Semana tipo</span><button class="chip" id="planTpl" aria-pressed="${!!o.useTpl}" title="Cada día respeta su regla (ej.: lunes pastas, viernes pizza) y marca los almuerzos de vianda">📅 Usar mi semana tipo</button><button class="btn small" id="tplEdit">${tplOpen ? "Cerrar" : "Editar semana tipo"}</button>${!tplOpen ? `<span class="hint tplsum">${tplSummary()}</span>` : ""}</div>
+    ${tplOpen ? tplEditor() : ""}</div>` : "";
+  return `<section class="planbox"><div class="toolbar" style="margin:0"><h3 style="margin-right:auto">✨ Armar la semana</h3><button class="btn small" id="planClose">Cerrar</button></div>
     ${planMealsRow(o)}
-    <div class="planrow"><button class="btn primary" id="planGo"${n ? "" : " disabled"}>${n ? `Armar ${n} ${n === 1 ? "comida" : "comidas"}` : "No hay nada vacío para completar"}</button>
-      ${lastFilled.length ? `<button class="btn" id="planAgain">🎲 Otra opción para las ${lastFilled.length} que armé</button>` : ""}
-      <span class="hint">Varía las categorías, no repite platos en la semana y a las pastas les elige una salsa. Después cambiás lo que quieras; con 🎲 al lado de cada plato pedís otro.</span></div></section>`;
+    <div class="planrow">${n ? `<button class="btn primary" id="planGo">Armar ${n} ${n === 1 ? "comida" : "comidas"}</button>` : all ? `<button class="btn primary" id="planRedo">🎲 Cambiar todas por otras</button>` : `<button class="btn primary" disabled>No hay comidas para armar</button>`}
+      ${lastFilled.length ? `<button class="btn" id="planAgain">🎲 Otras para las ${lastFilled.length} que armé</button>` : ""}</div>
+    <p class="hint" style="margin:0">${prefs.length ? "Con " + esc(prefs.join(", ")) + "." : "Elige variado, sin repetir platos."} Después cambiás el que quieras tocándolo. <button class="linkbtn" id="planMoreBtn" aria-expanded="${planMore}">${planMore ? "Menos opciones" : "Más opciones"}</button></p>
+    ${more}</section>`;
 }
 /* una comida que no se cocina (ya pasó, salen, hay un evento): no se arma ni se compra */
 function setOff(i, f, on){ const d = state.days[i]; d[f + "Off"] = !!on; if (on && f === "lunch") d.vianda = false; } // el plato queda guardado: si la volvés a poner, vuelve
@@ -3114,7 +3121,8 @@ function rollWeek(){
   if (!state.weekOf) { state.weekOf = mon; return true; }
   if (state.weekOf >= mon) return false;
   exitNext();
-  const old = state.weekOf, had = !weekIsEmpty();
+  const old = state.weekOf, had = !weekIsEmpty(), boughtAhead = !!state.shopNextOn, keepCk = boughtAhead ? {checked: state.checked, boughtQ: state.boughtQ} : null;
+  state.shopNextOn = false;
   if (had) {
     if (Object.keys(state.stock).length) consumeWeek();
     state.days.forEach((d, i) => ["lunch", "dinner"].forEach(f => { if (d[f + "Fz"] && recById(d[f]) && !(f === "lunch" && d.vianda) && !d[f + "Off"]) fzTake(d[f], slotPeople(i, f)); }));
@@ -3122,6 +3130,7 @@ function rollWeek(){
   }
   const nw = state.nextWeek, planned = nw && addDaysISO(old, 7) === mon && daysHaveContent(nw.days);
   applySaved(planned ? {days: nw.days, preps: [], nextMon: nw.nextMon, keep: true} : {days: [], preps: []});
+  if (keepCk && planned) { state.checked = keepCk.checked; state.boughtQ = keepCk.boughtQ; }
   state.weekOf = mon; state.nextWeek = null; state.shopAllDay = null;
   for (const id of Object.keys(state.haveTmp || {})) if (state.stock[id] === "all") delete state.stock[id]; // «Ya tengo» vale por esa semana
   state.haveTmp = {};
@@ -3219,8 +3228,8 @@ function viewCompras(){
         <button role="menuitem" id="toggleDone">${showDone ? "Ocultar lo que está en el carrito" : "Mostrar lo que está en el carrito"}</button>
         ${anyCk ? `<button role="menuitem" id="buyStock">Pasar lo comprado a «En casa»</button><button role="menuitem" id="uncheckAll">Desmarcar todo</button>` : ""}
         ${Object.keys(state.stock).length ? `<button role="menuitem" data-tab="productos">Ver lo que tengo en casa</button>` : ""}</div>` : ""}</div></div></div>
-    <p class="srcline">${srcText(parts, from, td, spW.length + state.extra.length)}</p>
-    <p class="srcline srcacts">${td > 0 ? (from > 0 ? `<button class="linkbtn" id="shopAll">Sumar ${td === 1 ? "el lunes" : td === 2 ? "lunes y martes" : "de lunes a " + DAYS[td - 1].toLowerCase()}</button> · ` : `<button class="linkbtn" id="shopToday">Solo desde hoy</button> · `) : ""}<button class="linkbtn" data-tab="menu">Cambiar la semana</button>${cs.n ? ` · Estimado en Jumbo: <b>${money(cs.tot)}</b>` : ""}</p>
+    <p class="srcline">${srcText(parts, from, td, spW.length + state.extra.length)}${state.shopNextOn && state.nextWeek ? " <b>También suma lo que armaste para la semana que viene.</b>" : ""}</p>
+    <p class="srcline srcacts">${td > 0 ? (from > 0 ? `<button class="linkbtn" id="shopAll">Sumar ${td === 1 ? "el lunes" : td === 2 ? "lunes y martes" : "de lunes a " + DAYS[td - 1].toLowerCase()}</button> · ` : `<button class="linkbtn" id="shopToday">Solo desde hoy</button> · `) : ""}<button class="linkbtn" data-tab="menu">Cambiar la semana</button>${state.nextWeek && daysHaveContent(state.nextWeek.days) ? ` · <button class="linkbtn" id="shopNext">${state.shopNextOn ? "Sacar la semana que viene" : "Sumar la semana que viene"}</button>` : ""}${cs.n ? ` · Estimado en Jumbo: <b>${money(cs.tot)}</b>` : ""}</p>
     ${spW.length || state.extra.length ? `<div class="srcchips">${spW.map(r => `<span class="schip sp">🎉 ${esc(r.name)} (${spOf(r).people})</span>`).join("")}${state.extra.map((x, i) => recById(x.rid) ? `<span class="schip">➕ ${esc(recById(x.rid).name)} (${x.people}) <button class="linkbtn" data-rmextra="${i}" aria-label="Quitar ${esc(recById(x.rid).name)}" title="Quitar de la compra">✕</button></span>` : "").join("")}</div>` : ""}
     ${optBoxHTML(weekEntries(from), true, true)}
     ${state.pantry.length ? `<div class="pantbox"><button class="pantline" id="pantryToggle" aria-expanded="${pantryOpen}"><span><b>Antes de salir, fijate si tenés:</b> ${esc(state.pantry.slice(0, 3).map(p => p.name.charAt(0).toLowerCase() + p.name.slice(1)).join(", "))}${state.pantry.length > 3 ? ` y ${state.pantry.length - 3} más` : ""}</span><b class="pl">${pantryOpen ? "Ocultar" : "Ver"}</b></button>${pantryOpen ? `<div class="pantry">` + state.pantry.map(p => `<span title="${esc(p.note)}">${esc(p.name)}</span>`).join("") + `</div>` : ""}</div>` : ""}
@@ -5254,6 +5263,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.cat) { recFilter.cat = recFilter.cat === t.dataset.cat && !QUICK_CATS.some(([k]) => k === t.dataset.cat) ? "Todas" : t.dataset.cat; return render(); }
   if (t.id === "toggleDone") { showDone = !showDone; return render(); }
   if (t.id === "uncheckAll") { state.checked = {}; save(); return render(); }
+  if (t.id === "shopNext") { state.shopNextOn = !state.shopNextOn; save(); toast(state.shopNextOn ? "Sumé a la lista lo de la semana que viene" : "La lista vuelve a ser solo de esta semana"); return render(); }
   if (t.id === "shopAll") { state.shopAllDay = isoDate(new Date()); save(); return render(); }
   if (t.id === "shopToday") { delete state.shopAllDay; save(); return render(); }
   if (t.id === "toggleWhere") { showWhere = !showWhere; return render(); }
@@ -5293,11 +5303,12 @@ document.addEventListener("click", async e => {
   if (t.dataset.vianda !== undefined) { const d = state.days[+t.dataset.vianda]; d.vianda = !d.vianda; if (d.vianda) d.lunchOff = false; save(); render(); toast(d.vianda ? `${d.day}: el almuerzo sale de la cena del ${DAYS[(+t.dataset.vianda + 6) % 7].toLowerCase()}` : `${d.day}: almuerzo aparte`); return; }
   if (t.id === "vnMinus" || t.id === "vnPlus") { state.viandaPeople = Math.max(1, Math.min(30, viandaN() + (t.id === "vnPlus" ? 1 : -1))); save(); return render(); }
   if (t.id === "vnReset") { state.viandaPeople = null; save(); return render(); }
-  if (t.id === "planGo" || t.id === "planAgain") {
-    if (t.id === "planGo" && state.planner.useTpl) applyTpl();
-    const slots = t.id === "planAgain" ? lastFilled : planSlots(state.planner);
+  if (t.id === "planMoreBtn") { planMore = !planMore; return render(); }
+  if (t.id === "planGo" || t.id === "planAgain" || t.id === "planRedo") {
+    if (t.id !== "planAgain" && state.planner.useTpl) applyTpl();
+    const slots = t.id === "planAgain" ? lastFilled : planSlots(t.id === "planRedo" ? Object.assign({}, state.planner, {fill: "todo"}) : state.planner);
     const n = fillSlots(slots, state.planner); lastFilled = slots.filter(([i, f]) => state.days[i][f]);
-    save(); render(); toast(n ? `Listo: armé ${n} ${n === 1 ? "comida" : "comidas"}. La lista de compras ya está actualizada` : "No encontré recetas para completar"); return;
+    save(); render(); toast(n ? `Listo: armé ${n} ${n === 1 ? "comida" : "comidas"}${viewNext ? " de la semana que viene. Si querés comprar antes, en Compras tocá «Sumar la semana que viene»" : ". La lista de compras ya está actualizada"}` : "No encontré recetas para completar"); return;
   }
   if (t.dataset.reroll) { const [i, f] = t.dataset.reroll.split(":"); const k = +i, old = state.days[k][f];
     const r = suggestFor(k, f, Object.assign({}, state.planner, {quick: false}), lastMade(), old);
