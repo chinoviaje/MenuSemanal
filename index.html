@@ -2495,7 +2495,7 @@ function whatsappText(includeDone, ev, people, checkedMap, sid){
   const checked = ev ? (checkedMap || spOf(ev).checked) : state.checked;
   const sd = ev && recById(sid) && sid !== ev.id ? recById(sid) : null;
   const g = ev ? computeShopping([{r: ev, people: ppl, label: ev.name}, ...(sd ? [{r: sd, people: ppl, label: sd.name}] : [])]) : shopping();
-  const lines = [ev ? "🛒 *" + ev.name + (sd ? " + " + sd.name : "") + "* (para " + ppl + " personas)" : "🛒 *Lista de compras* (para " + state.comensales + " personas)"];
+  const lines = [ev ? "*" + ev.name + (sd ? " + " + sd.name : "") + "* (para " + ppl + " personas)" : "*Lista de compras* (para " + state.comensales + " personas)"];
   for (const shop of SHOPS) {
     const list = (g[shop] || []).filter(x => includeDone || !checked[x.p.id]).sort((x, y) => x.p.name.localeCompare(y.p.name, "es"));
     if (!list.length) continue;
