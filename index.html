@@ -964,7 +964,7 @@ async function initFileBase(){
 function baseBar(){
   if (srv) return `<div class="basebar ok"><div><b>${srv.offline ? "⚠ Sin conexión con el servidor" : "✓ Tu base está en el servidor"}</b><div class="hint">${srv.offline ? "Los cambios quedan en este dispositivo y se suben solos cuando vuelve la conexión." : "Cada cambio se guarda ahí: la ves igual en la compu y en el celular. El servidor guarda además una copia por día."}</div></div><button class="btn small" id="srvSync">Sincronizar ahora</button><button class="btn small" id="srvLogout">${CUENTAS() ? "Cerrar sesión" : "Salir en este dispositivo"}</button></div>`;
   if (!LOCAL_MODE) return "";
-  if (!FS_OK) return `<div class="basebar"><div><b>Tus datos se guardan en este navegador.</b><div class="hint">Para guardarlos en un archivo propio junto al HTML, abrí la app con Chrome o Edge. Mientras tanto, usá «Exportar base» para tener una copia.</div></div></div>`;
+  if (!FS_OK) return `<div class="basebar"><div><b>Tus datos se guardan en este navegador.</b><div class="hint">Para guardarlos en un archivo propio junto al HTML, abrí la app con Chrome o Edge. Mientras tanto, usá «Guardar una copia de mis datos».</div></div></div>`;
   const n = fileHandle ? esc(fileHandle.name) : "";
   if (fileState === "connected") return `<div class="basebar ok"><div><b>✓ Tu base: ${n}</b><div class="hint">Cada cambio se guarda solo en ese archivo. Guardalo en la misma carpeta que la app y copiá los dos juntos.</div></div><button class="btn small" id="fsOpen">Abrir otra base</button><button class="btn small" id="fsOff">Dejar de usar el archivo</button></div>`;
   if (fileState === "needs-permission") return `<div class="basebar warn"><div><b>Tu base ${n} está lista.</b><div class="hint">El navegador pide un clic para dejar que la app la lea y la guarde.</div></div><button class="btn primary" id="fsReconnect">Abrir mi base</button></div>`;
@@ -1964,7 +1964,7 @@ function renderAsado(){
       <div><span class="hint">Carne por adulto</span><b>${r.g} g</b><span class="hint">chicos ${r.gc} g · achuras y chorizos aparte</span></div>
       <div><span class="hint">Prender el fuego</span><b>${r.prender} min antes</b><span class="hint">de sentarse a comer</span></div></div>
     <div class="asolist">${list}</div>
-    <div class="btnrow"><button class="btn primary" id="asoSave">🎉 Guardar como especial</button><button class="btn" id="asoCopy">Copiar para WhatsApp</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(asadoText(r, a))}">Abrir WhatsApp</a></div>
+    <div class="btnrow"><button class="btn primary" id="asoSave">🎉 Guardar como especial</button><button class="btn" id="asoCopy">Copiar la compra</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(asadoText(r, a))}">Abrir WhatsApp</a></div>
     <p class="hint" style="margin:0">«Guardar como especial» crea «Asado para ${r.people}» en Especiales: ahí tenés la lista de compras por comercio, y el PDF. La carne pierde 25-35 % en la parrilla: estas cantidades ya lo tienen en cuenta.</p>${calcExtras("asado")}</div></div>`);
 }
 function asadoToSpecial(){
@@ -2142,7 +2142,7 @@ function renderGCalc(){
   setCalcRoot(`<div class="backdrop" id="calcBackdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Calculadora: ${esc(name)}" style="width:min(760px,100%)">
     <div class="head"><h2>${ic} ${esc(name)}</h2><button class="btn small" id="calcClose">Cerrar</button></div>
     ${r.ui}${gTiles(r.tiles)}${r.groups.length ? gList(r.groups) : ""}
-    ${txt ? `<div class="btnrow"><button class="btn" id="gCopy">Copiar para WhatsApp</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Abrir WhatsApp</a></div>` : ""}
+    ${txt ? `<div class="btnrow"><button class="btn" id="gCopy">Copiar la compra</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Mandar por WhatsApp</a></div>` : ""}
     ${calcExtras(id)}</div></div>`);
 }
 function gKeep(){ state.gcalcPrefs = {...(state.gcalcPrefs || {}), [gcalc.id]: Object.fromEntries(Object.entries(gcalc).filter(([k]) => k !== "id"))}; save(); renderGCalc(); }
@@ -2505,6 +2505,7 @@ function whatsappText(includeDone, ev, people, checkedMap, sid){
   if (ev) return lines.join("\n");
   const fj = state.fijos.filter(f => includeDone || !state.checked["fijo:" + f.name]);
   if (fj.length) { lines.push("", "*Fijos de la semana*"); fj.forEach(f => lines.push("• " + f.name + ": " + fijoText(f))); }
+  if (state.pantry.length) lines.push("", "_Fijate si hay en casa: " + state.pantry.map(p => p.name.charAt(0).toLowerCase() + p.name.slice(1)).join(", ") + "_");
   return lines.join("\n");
 }
 /* Con la salsa ya elegida, «Fideos (con la salsa que elijas)» se muestra como «Fideos». */
@@ -2739,7 +2740,7 @@ function weekHead(){
         <button role="menuitem" id="openSave"${empty ? " disabled" : ""}>Guardar esta semana</button>
         <button role="menuitem" data-tab="guardados">Usar un menú guardado</button>
         <button role="menuitem" id="histOpen"${empty ? " disabled" : ""}>Pasar al historial</button>
-        <button role="menuitem" id="planPdf"${empty ? " disabled" : ""}>📄 Plan de la semana en PDF</button>
+        <button role="menuitem" id="planPdf"${empty ? " disabled" : ""}>🖨️ Imprimir el plan de la semana</button>
         <button role="menuitem" id="clearWeek"${empty ? " disabled" : ""}>Vaciar la semana</button></div>` : ""}</div></div></div>`;
 }
 function slotBtn(i, f){
@@ -2982,12 +2983,11 @@ function viewCompras(){
   const parts = [`${nDish} ${nDish === 1 ? "comida" : "comidas"}`, nSal ? `${nSal} ${nSal === 1 ? "salsa o preparación" : "salsas y preparaciones"}` : "", nSn ? `${nSn} ${nSn === 1 ? "cosa" : "cosas"} de desayunos y meriendas` : ""].filter(Boolean);
   const cs = costSummary(g);
   let h = `<div class="pagehead"><div><h2 class="ptitle">Compras</h2><div class="bigcount"><b>${pend}</b><span>por comprar${done ? ` · ${done} en el carrito` : ""}</span></div></div>
-    <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopImg" title="Una imagen larga con la lista, para mandar por WhatsApp y leer en el celu">📲 Compartir lista</button>
+    <div class="pacts">${pend ? `<button class="btn primary" id="superOpen" title="La lista en pantalla completa, con letra grande, para tachar mientras comprás">🛒 Ir de compras</button>` : ""}<button class="btn" id="shopShare" title="Manda la lista por WhatsApp (o por donde quieras), separada por comercio">📲 Compartir lista</button>
       <div class="more"><button class="iconbtn" id="shopMore" aria-label="Más opciones de compras" aria-expanded="${openMenu === "shop"}">⋯</button>${openMenu === "shop" ? `<div class="menu" role="menu">
-        <button role="menuitem" id="shopPdf">📄 Lista en PDF (para imprimir)</button>
-        <button role="menuitem" id="planPdf">📄 Plan de la semana en PDF</button>
-        <button role="menuitem" id="copyWa">Copiar como texto para WhatsApp</button>
-        <a role="menuitem" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false))}" target="_blank" rel="noopener">Mandar como texto por WhatsApp</a>
+        <button role="menuitem" id="shopPdf">🖨️ Imprimir la lista</button>
+        <button role="menuitem" id="planPdf">🖨️ Imprimir el plan de la semana</button>
+        <button role="menuitem" id="copyWa">Copiar la lista</button>
         <button role="menuitem" id="toggleWhere">${showWhere ? "No mostrar en qué platos va" : "Mostrar en qué platos va cada cosa"}</button>
         <button role="menuitem" id="toggleDone">${showDone ? "Ocultar lo que está en el carrito" : "Mostrar lo que está en el carrito"}</button>
         ${anyCk ? `<button role="menuitem" id="buyStock">Pasar lo comprado a «En casa»</button><button role="menuitem" id="uncheckAll">Desmarcar todo</button>` : ""}
@@ -3022,9 +3022,9 @@ function viewEspeciales(){
       <div class="pacts"><button class="btn primary" data-spcook="${r.id}">👩‍🍳 Cocinar</button><button class="btn" data-open="${r.id}" data-people="${sp.people}">Ver receta</button>
         <div class="more"><button class="iconbtn" id="spMore" aria-label="Más opciones" aria-expanded="${openMenu === "sp"}">⋯</button>${openMenu === "sp" ? `<div class="menu" role="menu">
           <button role="menuitem" id="spDone">✓ La hicimos (anotar en el historial)</button>
-          <button role="menuitem" id="spPdf">Descargar PDF</button>
-          <button role="menuitem" id="spCopy">Copiar la compra para WhatsApp</button>
-          <a role="menuitem" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false, r))}" target="_blank" rel="noopener">Mandar la compra por WhatsApp</a>
+          <button role="menuitem" id="spPdf">🖨️ Imprimir la compra y la receta</button>
+          <button role="menuitem" id="spShare">📲 Compartir la compra</button>
+          <button role="menuitem" id="spCopy">Copiar la compra</button>
           <button role="menuitem" data-spec="${r.id}">Quitar de especiales</button></div>` : ""}</div></div></div>
     ${r.prev && r.prev.when ? `<p class="rnote">⏰ ${r.prev.when === "noche" ? "La noche anterior" : "Unas horas antes"}: ${esc(r.prev.text)}</p>` : ""}
     <div class="rppl"><span>Para</span><button class="iconbtn" id="spMinus" aria-label="Uno menos">−</button><b>${sp.people}</b><button class="iconbtn" id="spPlus" aria-label="Uno más">+</button><span>personas</span><span class="hint">· la receta es para ${serves(r)}</span></div>
@@ -3194,7 +3194,7 @@ function backupBanner(){
   const limit = dref ? 30 : 14;
   if (days !== null && days < limit) return "";
   return `<div class="backupbar"><span><b>${days === null ? "Todavía no guardaste una copia de tus datos." : `Hace ${days} días que no guardás una copia de tus datos.`}</b> <span class="hint">${esc(whereText())} Una copia te salva si se borra el navegador o algo sale mal.</span></span>
-    <button class="btn primary" id="exportB">Exportar base</button><button class="btn small" id="snooze">Recordármelo en 3 días</button></div>`;
+    <button class="btn primary" id="exportB">💾 Guardar una copia de mis datos</button><button class="btn small" id="snooze">Recordármelo en 3 días</button></div>`;
 }
 function viewDatos(){
   const nR = state.recipes.length, nS = specials().length, nP = state.products.length;
@@ -3209,11 +3209,11 @@ function viewDatos(){
     <p class="hint">Es <b>una sola base</b> con todo junto: el menú, las compras, tus ${nR} recetas (${nS} ${nS === 1 ? "especial" : "especiales"}), los ${nP} productos con sus marcas y lo que marcaste. Todas las pestañas leen y guardan en el mismo lugar.</p>
     ${baseBar()}</section>
   <section class="dsec"><h3>Copia de seguridad</h3>
-    <p class="hint">«Exportar base» baja un archivo con todo. Con «Importar base» la recuperás, o la pasás a otra computadora o navegador (también acepta el Excel). ${state.lastBackup ? "<b>Última copia: " + new Date(state.lastBackup).toLocaleDateString("es-AR") + ".</b>" : "<b>Todavía no hiciste ninguna copia.</b>"}</p>
-    <div class="btnrow"><button class="btn primary" id="exportB">Exportar base</button><button class="btn" id="importX">Importar base</button></div></section>
+    <p class="hint">«Guardar una copia de mis datos» baja un archivo con todo. Con «Recuperar una copia» la volvés a cargar, o la pasás a otra computadora o navegador (también acepta el Excel). ${state.lastBackup ? "<b>Última copia: " + new Date(state.lastBackup).toLocaleDateString("es-AR") + ".</b>" : "<b>Todavía no hiciste ninguna copia.</b>"}</p>
+    <div class="btnrow"><button class="btn primary" id="exportB">💾 Guardar una copia de mis datos</button><button class="btn" id="importX">Recuperar una copia</button></div></section>
   <section class="dsec"><h3>Para imprimir o compartir</h3>
     <p class="hint">No cambian tu base: son copias para mirar, imprimir o editar en Excel.</p>
-    <div class="btnrow"><button class="btn" id="exportP">Exportar PDF</button><button class="btn" id="exportX">Exportar a Excel</button></div></section>`;
+    <div class="btnrow"><button class="btn" id="exportP">🖨️ Imprimir menú, compras o recetas</button><button class="btn" id="exportX">Bajar mis datos en Excel</button></div></section>`;
 }
 
 /* ---------- modal de receta ---------- */
@@ -3236,8 +3236,8 @@ function buyPanel(d){
   const cs = costSummary(g);
   return `<div class="buybox"><div class="hint" style="margin-bottom:6px"><b>Comprar para esta receta</b> · ${pend} por comprar · para ${modal.people}${cs.n ? ` · <b>💲 ${money(cs.tot)}</b>${cs.miss ? ` (${cs.miss} sin precio)` : ""}` : ""}</div>
     <div class="shopgrid" style="columns:1">${shopListHTML(g, ck, "buy")}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="mBuyCopy">Copiar para WhatsApp</button>
-      <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false, r, modal.people, ck, modal.side))}">Abrir WhatsApp</a>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="mBuyCopy">Copiar la compra</button>
+      <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(whatsappText(false, r, modal.people, ck, modal.side))}">Mandar por WhatsApp</a>
       ${r.id ? `<button class="btn small" id="mBuyWeek">${inWeek ? "Quitar de la compra de la semana" : "Sumar a la compra de la semana"}</button>` : ""}</div>
     ${inWeek ? `<div class="hint" style="margin-top:4px">Ya está sumada a la compra de la semana para ${inWeek.people}.</div>` : ""}</div>`;
 }
@@ -3258,7 +3258,7 @@ function renderModal(){
     const steps = linesOf(d.prep).map(stripBullet);
     const sides = !isSide(d) && !d.special ? (d.sides || []).map(recById).filter(Boolean) : [];
     const fold = (title, inner, open, sub) => inner ? `<details class="rfold"${open ? " open" : ""}><summary><span>${title}</span>${sub ? `<small>${sub}</small>` : ""}</summary><div class="rfin">${inner}</div></details>` : "";
-    const menuItems = [`<button role="menuitem" id="mEdit">Editar receta</button>`, `<button role="menuitem" id="mPdf">Descargar PDF</button>`,
+    const menuItems = [`<button role="menuitem" id="mEdit">Editar receta</button>`, `<button role="menuitem" id="mPdf">🖨️ Imprimir la receta</button>`,
       !isSalsa(d) || d.cat === "Salsa" ? `<button role="menuitem" id="mFz">🧊 Anotar en el freezer${fzOf(d.id) ? " (hay " + nfmt(fzOf(d.id)) + ")" : ""}</button>` : "",
       isPaella(d) ? `<button role="menuitem" id="mCalc">🥘 Calcular para mi paellera</button>` : "", d.mold ? `<button role="menuitem" id="mMold">🧁 Ajustar a mi molde</button>` : "",
       `<button role="menuitem" data-spec="${d.id}">${recById(d.id) && recById(d.id).special ? "Quitar de especiales" : "🎉 Marcar como especial"}</button>`,
@@ -3773,10 +3773,10 @@ function importBase(text){
 }
 function showImportConfirm(info){
   const when = info.when ? " del " + new Date(info.when).toLocaleString("es-AR", {day:"numeric", month:"numeric", year:"numeric", hour:"2-digit", minute:"2-digit"}) : "";
-  $("#modalRoot").innerHTML = `<div class="backdrop"><div class="modal" style="width:min(560px,100%)"><div class="head"><h2>${info.kind === "base" ? "Importar base" : "Importar desde Excel"}</h2></div>
+  $("#modalRoot").innerHTML = `<div class="backdrop"><div class="modal" style="width:min(560px,100%)"><div class="head"><h2>${info.kind === "base" ? "Recuperar una copia" : "Cargar desde Excel"}</h2></div>
     <p>${info.kind === "base" ? `Base${esc(when)}: ` : "Encontré "}<b>${info.counts.recipes}</b> recetas, <b>${info.counts.products}</b> productos${info.kind === "base" ? `, <b>${info.counts.saved}</b> menús guardados y <b>${info.counts.events}</b> especiales` : ""}${info.counts.skipped ? `, y ${info.counts.skipped} filas de ingredientes que no pude usar (receta o producto desconocido)` : ""}.</p>
     ${info.next.updatedAt && state.updatedAt && info.next.updatedAt < state.updatedAt - 60000 ? `<p class="err">Ojo: esta base es más vieja que lo que tenés ahora (la base es del ${new Date(info.next.updatedAt).toLocaleString("es-AR")}; tus datos actuales, del ${new Date(state.updatedAt).toLocaleString("es-AR")}). Si la importás, perdés los cambios posteriores.</p>` : ""}
-    <p>Esto <b>reemplaza todos</b> tus datos actuales. Si no estás segura, cancelá y tocá antes «Exportar base» para guardar lo que tenés ahora.</p>
+    <p>Esto <b>reemplaza todos</b> tus datos actuales. Si no estás segura, cancelá y tocá antes «Guardar una copia de mis datos» para guardar lo que tenés ahora.</p>
     <div class="confirm"><button class="btn primary" id="impYes">Reemplazar</button><button class="btn" id="impNo">Cancelar</button></div></div></div>`;
 }
 
@@ -3785,7 +3785,7 @@ let pdfOpts = {menu:true, compras:true, recetas:"semana"};
 function showPdfDialog(){
   const r = pdfOpts.recetas;
   $("#modalRoot").innerHTML = `<div class="backdrop" id="backdrop"><div class="modal" role="dialog" aria-modal="true" style="width:min(520px,100%)">
-    <div class="head"><h2>Exportar PDF</h2><button class="btn small" id="pdfCancel">Cerrar</button></div>
+    <div class="head"><h2>Imprimir</h2><button class="btn small" id="pdfCancel">Cerrar</button></div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pdfMenu" style="width:auto"${pdfOpts.menu ? " checked" : ""}> Menú de la semana</label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pdfCompras" style="width:auto"${pdfOpts.compras ? " checked" : ""}> Lista de compras</label>
     <div><h3 style="margin-bottom:6px">Recetas</h3>
@@ -4168,119 +4168,17 @@ async function exportSpecialPDF(r){
   await pdfFinish(k, r.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".pdf");
 }
 
-/* ---------- lista de compras como imagen, para mandar por WhatsApp ---------- */
-// Una imagen angosta (ancho de celular, ~1080 px) y larga. Si la lista es muy larga, se parte en
-// varias imágenes: WhatsApp achica las que son demasiado altas y la letra quedaría chiquita.
-const SIMG = {W: 400, SCALE: 2.7, MAXH: 1500, PAD: 20};
-const SIMG_SOFT = {albahaca: "#DFEFE4", tomate: "#F7E4DC", berenjena: "#EEE5F6", azul: "#E3EDF7"};
-function shopImageSections(){
-  const g = shopping(), out = [];
-  for (const shop of SHOPS) {
-    const l = (g[shop] || []).filter(x => !state.checked[x.p.id]).sort((a, b) => a.p.name.localeCompare(b.p.name, "es"));
-    if (l.length) out.push({name: shop, items: l.map(x => [prodLabel(x.p), x.qty])});
-  }
-  const fj = state.fijos.filter(f => !state.checked["fijo:" + f.name]);
-  if (fj.length) out.push({name: "Fijos de la semana", items: fj.map(f => [f.name, fijoText(f)])});
-  if (state.pantry.length) out.push({name: "Fijate si hay en casa", items: [[state.pantry.map((p, i) => i ? p.name.charAt(0).toLowerCase() + p.name.slice(1) : p.name).join(", ") + ".", ""]], plain: true});
-  return out;
-}
-function shopImageFiles(sections){
-  const {W, SCALE, MAXH, PAD} = SIMG, pal = curPal();
-  const ACC = (PALETTES.find(x => x[0] === pal) || PALETTES[0])[2], SOFT = SIMG_SOFT[pal] || "#E6EEF0";
-  const INK = "#22282B", MUTED = "#626B70", LINE = "#E3E7E9";
-  const F = {title: '700 26px Outfit, system-ui, sans-serif', sub: '500 14px Manrope, system-ui, sans-serif', sec: '700 12.5px Manrope, system-ui, sans-serif',
-    item: '500 16px Manrope, system-ui, sans-serif', qty: '700 15px Manrope, system-ui, sans-serif', foot: '500 12px Manrope, system-ui, sans-serif'};
-  const mc = document.createElement("canvas").getContext("2d");
-  const wrap = (text, font, maxW) => {
-    mc.font = font; const words = String(text).split(/\s+/).filter(Boolean), lines = []; let cur = "";
-    for (const w of words) { const t = cur ? cur + " " + w : w; if (mc.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
-    if (cur) lines.push(cur); return lines.length ? lines : [""];
-  };
-  // 1) armar los renglones con su alto
-  const BOX = 16, TX = PAD + BOX + 12, RW = W - PAD - TX, rows = [];
-  let nItems = 0;
-  for (const s of sections) {
-    rows.push({t: "sec", s, h: 40});
-    s.items.forEach(([name, qty], i) => {
-      if (!s.plain) nItems++;
-      mc.font = F.qty; const qw = qty ? mc.measureText(qty).width : 0;
-      const x0 = s.plain ? PAD + 4 : TX, side = qty && qw <= RW * 0.42; // la cantidad entra a la derecha
-      const lines = wrap(name, F.item, (s.plain ? W - PAD - x0 : RW) - (side ? qw + 12 : 0));
-      const qlines = qty && !side ? wrap(qty, F.qty, RW) : [];
-      rows.push({t: "item", s, name: lines, qty, side, qlines, x0, last: i === s.items.length - 1, h: lines.length * 21 + qlines.length * 20 + 16});
-    });
-    rows.push({t: "gap", h: 10});
-  }
-  // 2) repartir en partes que no pasen de MAXH
-  const HEAD = 84, HEAD2 = 54, FOOT = 40, pages = [];
-  let cur = [], used = HEAD;
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i], need = r.h + (r.t === "sec" && rows[i + 1] ? rows[i + 1].h : 0);
-    if (cur.length && r.t !== "gap" && used + need + FOOT > MAXH) {
-      pages.push(cur); cur = []; used = HEAD2;
-      if (r.t === "item") { cur.push({t: "sec", s: r.s, h: 40, cont: true}); used += 40; }
-    }
-    if (!(r.t === "gap" && !cur.length)) { cur.push(r); used += r.h; }
-  }
-  if (cur.length) pages.push(cur);
-  const d = new Date(), dd = ["dom","lun","mar","mié","jue","vie","sáb"][d.getDay()] + " " + d.getDate() + "/" + (d.getMonth() + 1);
-  const from = shopFrom(), td = todayIdx();
-  const sub = [`${nItems} ${nItems === 1 ? "cosa" : "cosas"}`, `para ${state.comensales}`, from > 0 ? `desde el ${DAYS[td].toLowerCase()}` : "", dd].filter(Boolean).join(" · ");
-  const rr = (c, x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
-  // 3) dibujar cada parte
-  return pages.map((pg, pi) => {
-    const first = pi === 0, H = Math.ceil((first ? HEAD : HEAD2) + pg.reduce((a, r) => a + r.h, 0) + FOOT);
-    const cv = document.createElement("canvas"); cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
-    const c = cv.getContext("2d"); c.scale(SCALE, SCALE); c.textBaseline = "alphabetic";
-    c.fillStyle = "#FFFFFF"; c.fillRect(0, 0, W, H);
-    c.fillStyle = ACC; c.fillRect(0, 0, W, 6);
-    let y;
-    const part = pages.length > 1 ? `${pi + 1}/${pages.length}` : "";
-    if (first) {
-      c.fillStyle = ACC; c.font = F.title; c.fillText("🛒 Lista de compras", PAD, 46);
-      if (part) { c.font = F.sub; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(part, W - PAD, 46); c.textAlign = "left"; }
-      c.font = F.sub; c.fillStyle = MUTED; c.fillText(wrap(sub, F.sub, W - PAD * 2)[0], PAD, 68); y = HEAD;
-    } else {
-      c.fillStyle = ACC; c.font = '700 19px Outfit, system-ui, sans-serif'; c.fillText("Lista de compras (sigue)", PAD, 36);
-      c.font = F.sub; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(part, W - PAD, 36); c.textAlign = "left"; y = HEAD2;
-    }
-    for (const r of pg) {
-      if (r.t === "sec") {
-        c.fillStyle = SOFT; rr(c, PAD - 6, y + 6, W - PAD * 2 + 12, 28, 8); c.fill();
-        c.fillStyle = ACC; c.font = F.sec; if ("letterSpacing" in c) c.letterSpacing = "0.6px";
-        c.fillText((r.s.name + (r.cont ? " (sigue)" : "")).toUpperCase(), PAD + 4, y + 25);
-        if ("letterSpacing" in c) c.letterSpacing = "0px";
-        if (!r.cont && !r.s.plain) { c.font = F.foot; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(String(r.s.items.length), W - PAD - 2, y + 25); c.textAlign = "left"; }
-      } else if (r.t === "item") {
-        const ty = y + 8 + 16;
-        if (!r.s.plain) { c.strokeStyle = MUTED; c.lineWidth = 1.4; rr(c, PAD + 1, ty - 13, BOX - 2, BOX - 2, 3.5); c.stroke(); }
-        c.fillStyle = INK; c.font = F.item; r.name.forEach((l, k) => c.fillText(l, r.x0, ty + k * 21));
-        c.font = F.qty;
-        if (r.qty && r.side) { c.textAlign = "right"; c.fillText(r.qty, W - PAD, ty); c.textAlign = "left"; }
-        r.qlines.forEach((l, k) => { c.fillStyle = INK; c.fillText(l, r.x0, ty + r.name.length * 21 + k * 20); });
-        if (!r.last) { c.strokeStyle = LINE; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x0, y + r.h - 0.5); c.lineTo(W - PAD, y + r.h - 0.5); c.stroke(); }
-      }
-      y += r.h;
-    }
-    c.font = F.foot; c.fillStyle = MUTED; c.fillText("Menú de la Casa", PAD, H - 16);
-    const url = cv.toDataURL("image/png"), bin = atob(url.split(",")[1]), a = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-    const fname = "lista_de_compras_" + (d.getDate() + "-" + (d.getMonth() + 1)) + (part ? "_" + (pi + 1) + "de" + pages.length : "") + ".png";
-    return new File([a], fname, {type: "image/png"});
-  });
-}
-async function shareShopImage(){
-  const secs = shopImageSections();
-  if (!secs.length) return toast("No queda nada por comprar");
-  let files;
-  try { files = shopImageFiles(secs); } catch (err) { console.error(err); return toast("No se pudo armar la imagen"); }
-  // En el celu (y en lo táctil) abre la hoja de compartir del sistema, para elegir WhatsApp. En la compu, se descarga.
+/* ---------- compartir la lista de compras como texto (WhatsApp) ---------- */
+// En el celu abre la hoja de compartir del sistema (para elegir WhatsApp); en la compu abre WhatsApp con el texto.
+async function shareText(txt){
   const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
-  if (touch && navigator.share && navigator.canShare && navigator.canShare({files})) {
-    try { await navigator.share({files}); return; }
+  if (touch && navigator.share) {
+    try { await navigator.share({text: txt}); return; }
     catch (err) { if (err && err.name === "AbortError") return; console.warn(err); }
   }
-  for (let i = 0; i < files.length; i++) await saveBlob(files[i], files[i].name, files.length > 1 ? `Imagen ${i + 1} de ${files.length} descargada` : "Imagen descargada: mandala por WhatsApp");
+  const w = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+  if (w) { try { w.opener = null; } catch (e) {} }
+  else { try { await navigator.clipboard.writeText(txt); toast("Copiado. Pegalo en WhatsApp"); } catch (e) { toast("No pude abrir WhatsApp ni copiar la lista"); } }
 }
 
 /* ================= v5: ingredientes en un solo lugar, tiempos, etiquetas ================= */
@@ -4851,7 +4749,7 @@ document.addEventListener("click", async e => {
   if (t.id === "planPdf") return openPlanPDF();
   if (t.id === "remAll") { remOpen = !remOpen; return render(); }
   if (t.id === "pantryToggle") { pantryOpen = !pantryOpen; return render(); }
-  if (t.id === "shopImg") return shareShopImage();
+  if (t.id === "shopShare") return shareText(whatsappText(false));
   if (t.id === "shopPdf") { const keep = pdfOpts; pdfOpts = {menu: false, compras: true, recetas: "no"}; try { await exportPDF(); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } finally { pdfOpts = keep; } return; }
   if (t.id === "pastToggle") { pastOpen = !pastOpen; return render(); }
   if (t.dataset.cookslot) { const [ci, cf] = t.dataset.cookslot.split(":"), i = +ci, d = state.days[i], r = recById(d[cf]); if (r) openCook(r.id, slotPeople(i, cf), d[cf + "Salsa"], cf === "dinner" && feedsVianda(i) ? viandaN() : 0); return; }
@@ -4863,7 +4761,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.calcgo) { const id = t.dataset.calcgo; calcMenu = false; render(); return openAnyCalc(id); }
   if (curCalcId()) {
     if (t.id === "gpReset") { const id = curCalcId(); state.calcRules = {...(state.calcRules || {})}; delete state.calcRules[id]; save(); toast("Volvió a los valores originales"); return rerenderCalc(); }
-    if (t.id === "gCopy" && gcalc) { const P = calcP(gcalc.id), r = GCALC[gcalc.id](gcalc, P); try { await navigator.clipboard.writeText(gText(r.title, r.groups)); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Abrir WhatsApp»"); } return; }
+    if (t.id === "gCopy" && gcalc) { const P = calcP(gcalc.id), r = GCALC[gcalc.id](gcalc, P); try { await navigator.clipboard.writeText(gText(r.title, r.groups)); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Mandar por WhatsApp»"); } return; }
   }
   if (gcalc && gcalc.id === "molde") {
     if (t.dataset.moldpick) { const m = (state.molds || []).find(x => x.id === t.dataset.moldpick); if (m) { gcalc.fb = m.f; gcalc.b1 = m.x; gcalc.b2 = m.y || 0; } return gKeep(); }
@@ -4886,7 +4784,7 @@ document.addEventListener("click", async e => {
     if (t.dataset.asoap) { asado.ap = t.dataset.asoap; return keep(); }
     if (t.dataset.asofu) { asado.fuego = t.dataset.asofu; return keep(); }
     if (t.dataset.asostep) { const [k, d] = t.dataset.asostep.split(":"); asado[k] = Math.max(k === "ad" ? 1 : 0, Math.min(200, asado[k] + Number(d))); return keep(); }
-    if (t.id === "asoCopy") { try { await navigator.clipboard.writeText(asadoText(asadoCalc(asado), asado)); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Abrir WhatsApp»"); } return; }
+    if (t.id === "asoCopy") { try { await navigator.clipboard.writeText(asadoText(asadoCalc(asado), asado)); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Mandar por WhatsApp»"); } return; }
     if (t.id === "asoSave") return asadoToSpecial();
   }
   if (calc) {
@@ -4929,7 +4827,7 @@ document.addEventListener("click", async e => {
   if (t.id === "mCook" || (t.dataset.cookgo && modal && !modal.edit)) { openCook(modal.draft.id, modal.people, modal.side, modal.vn); return; }
   if (t.id === "mPdf") { try { await exportRecipePDF(recById(modal.draft.id) || modal.draft, modal.people, modal.side); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } return; }
   if (t.id === "mBuy" || t.id === "mBuy2") { e.preventDefault(); modal.buy = !modal.buy; return renderModal(); }
-  if (t.id === "mBuyCopy") { const r = recById(modal.draft.id) || modal.draft; const txt = whatsappText(false, r, modal.people, modal.checked || {}, modal.side); try { await navigator.clipboard.writeText(txt); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Abrir WhatsApp»"); } return; }
+  if (t.id === "mBuyCopy") { const r = recById(modal.draft.id) || modal.draft; const txt = whatsappText(false, r, modal.people, modal.checked || {}, modal.side); try { await navigator.clipboard.writeText(txt); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Mandar por WhatsApp»"); } return; }
   if (t.id === "mBuyWeek") { const id = modal.draft.id, i = state.extra.findIndex(x => x.rid === id);
     if (i >= 0) { state.extra.splice(i, 1); toast("Ya no se suma a la semana"); } else { state.extra.push({rid: id, people: modal.people}); if (recById(modal.side)) state.extra.push({rid: modal.side, people: modal.people}); toast("Sumada a la compra de la semana (" + modal.people + " personas)"); }
     save(); render(); return renderModal(); }
@@ -4947,7 +4845,8 @@ document.addEventListener("click", async e => {
       state.history.push({id: newId("h", state.history), date: today, kind: "especial", rid: spr.id, people: spOf(spr).people}); save(); render(); toast("Anotada en el historial"); return; }
     if (t.id === "spUncheck") { spOf(spr).checked = {}; save(); return render(); }
     if (t.id === "spPdf") { try { await exportSpecialPDF(spr); } catch (err) { console.error(err); toast("No se pudo generar el PDF"); } return; }
-    if (t.id === "spCopy") { try { await navigator.clipboard.writeText(whatsappText(false, recById(spSel))); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Mandar la compra por WhatsApp»"); } return; }
+    if (t.id === "spCopy") { try { await navigator.clipboard.writeText(whatsappText(false, recById(spSel))); toast("Copiado. Pegalo en WhatsApp"); } catch (err) { toast("No pude copiar: usá «Compartir la compra»"); } return; }
+    if (t.id === "spShare") return shareText(whatsappText(false, recById(spSel)));
   }
   if (t.id === "mClose" ) return closeModal();
   if (t.id === "mEdit") { modal.edit = true; return renderModal(); }
@@ -5064,7 +4963,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.delyes) { state.saved = state.saved.filter(m => m.id !== t.dataset.delyes); savedConfirm = null; save(); render(); toast("Menú borrado"); return; }
   if (t.id === "copyWa") {
     try { await navigator.clipboard.writeText(whatsappText(false)); toast("Copiado. Pegalo en WhatsApp"); }
-    catch (err) { toast("No pude copiar: usá «Mandar por WhatsApp»"); }
+    catch (err) { toast("No pude copiar: usá «Compartir lista»"); }
     return;
   }
   if (t.id === "newProd") {

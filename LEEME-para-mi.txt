@@ -19,4 +19,4 @@ Cosas a saber:
 - La clave se pide una sola vez en cada dispositivo. Si se la das a tus hijas, ellas también ven y tachan la misma lista.
 - Sin internet la app sigue andando: guarda en el teléfono y sube los cambios cuando vuelve la conexión.
 - Si cambiaste lo mismo en dos dispositivos sin conexión, te pregunta cuál versión conservar.
-- El servidor guarda una copia por día. Igual, cada tanto hacé «Exportar base» por las dudas.
+- El servidor guarda una copia por día. Igual, cada tanto tocá «Guardar una copia de mis datos» por las dudas.
