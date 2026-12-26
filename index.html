@@ -4181,7 +4181,7 @@ function shopImageSections(){
   }
   const fj = state.fijos.filter(f => !state.checked["fijo:" + f.name]);
   if (fj.length) out.push({name: "Fijos de la semana", items: fj.map(f => [f.name, fijoText(f)])});
-  if (state.pantry.length) out.push({name: "Fijate si hay en casa", items: state.pantry.map(p => [p.name, ""]), plain: true});
+  if (state.pantry.length) out.push({name: "Fijate si hay en casa", items: [[state.pantry.map((p, i) => i ? p.name.charAt(0).toLowerCase() + p.name.slice(1) : p.name).join(", ") + ".", ""]], plain: true});
   return out;
 }
 function shopImageFiles(sections){
@@ -4250,16 +4250,15 @@ function shopImageFiles(sections){
         c.fillStyle = ACC; c.font = F.sec; if ("letterSpacing" in c) c.letterSpacing = "0.6px";
         c.fillText((r.s.name + (r.cont ? " (sigue)" : "")).toUpperCase(), PAD + 4, y + 25);
         if ("letterSpacing" in c) c.letterSpacing = "0px";
-        if (!r.cont) { c.font = F.foot; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(String(r.s.items.length), W - PAD - 2, y + 25); c.textAlign = "left"; }
+        if (!r.cont && !r.s.plain) { c.font = F.foot; c.fillStyle = MUTED; c.textAlign = "right"; c.fillText(String(r.s.items.length), W - PAD - 2, y + 25); c.textAlign = "left"; }
       } else if (r.t === "item") {
         const ty = y + 8 + 16;
         if (!r.s.plain) { c.strokeStyle = MUTED; c.lineWidth = 1.4; rr(c, PAD + 1, ty - 13, BOX - 2, BOX - 2, 3.5); c.stroke(); }
-        else { c.fillStyle = MUTED; c.beginPath(); c.arc(PAD + 1 + 3, ty - 5, 2.6, 0, Math.PI * 2); c.fill(); }
-        c.fillStyle = INK; c.font = F.item; r.name.forEach((l, k) => c.fillText(l, r.s.plain ? PAD + 14 : r.x0, ty + k * 21));
+        c.fillStyle = INK; c.font = F.item; r.name.forEach((l, k) => c.fillText(l, r.x0, ty + k * 21));
         c.font = F.qty;
         if (r.qty && r.side) { c.textAlign = "right"; c.fillText(r.qty, W - PAD, ty); c.textAlign = "left"; }
         r.qlines.forEach((l, k) => { c.fillStyle = INK; c.fillText(l, r.x0, ty + r.name.length * 21 + k * 20); });
-        if (!r.last) { c.strokeStyle = LINE; c.lineWidth = 1; c.beginPath(); c.moveTo(r.s.plain ? PAD + 14 : r.x0, y + r.h - 0.5); c.lineTo(W - PAD, y + r.h - 0.5); c.stroke(); }
+        if (!r.last) { c.strokeStyle = LINE; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x0, y + r.h - 0.5); c.lineTo(W - PAD, y + r.h - 0.5); c.stroke(); }
       }
       y += r.h;
     }
