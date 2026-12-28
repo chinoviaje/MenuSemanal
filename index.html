@@ -731,7 +731,7 @@ select,input,textarea{border-radius:10px}
     <button role="tab" data-tab="menu" data-nav="menu"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="nl">Semana</span></button>
     <button role="tab" data-tab="compras" data-nav="compras"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg></span><span class="nl">Compras</span></button>
     <button role="tab" data-tab="recetas" data-nav="recetas"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></svg></span><span class="nl">Recetas</span></button>
-    <button role="tab" data-tab="despensa" data-nav="despensa"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 10h14M8.5 6v2M8.5 13v3"/></svg></span><span class="nl">Despensa</span></button>
+    <button role="tab" data-tab="productos" data-nav="despensa"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 10h14M8.5 6v2M8.5 13v3"/></svg></span><span class="nl">Despensa</span></button>
   </nav>
   <span class="spacer"></span>
   <span class="status" id="status">Cargando…</span>
@@ -1383,13 +1383,12 @@ function slotsOf(days, preps, ppl, vn, from = 0){
   return s.filter(x => x.rid && recById(x.rid));
 }
 const THAW = {heladera: "en la heladera, la noche anterior", directo: "no hace falta: va directo del freezer", micro: "en el microondas (modo descongelar)"};
-const fzMonths = r => (r && r.fz && Number(r.fz.m)) || 3;
 function fzFacts(r){
   const f = r && r.fz; if (!f) return "";
   if (f.can === false) return `<div class="fzfacts no">🧊 <b>No conviene congelarla.</b>${f.note ? " " + esc(f.note) : ""}</div>`;
-  return `<div class="fzfacts"><span>🧊 Dura <b>${fzMonths(r)} ${fzMonths(r) === 1 ? "mes" : "meses"}</b></span>${f.thaw ? `<span>Descongelar: ${esc(THAW[f.thaw] || f.thaw)}</span>` : ""}${f.re ? `<span>Para comerla: ${esc(f.re)}</span>` : ""}${f.note ? `<span class="hint">${esc(f.note)}</span>` : ""}</div>`;
+  const h = `${f.thaw ? `<span>Descongelar: ${esc(THAW[f.thaw] || f.thaw)}</span>` : ""}${f.re ? `<span>Para comerla: ${esc(f.re)}</span>` : ""}${f.note ? `<span class="hint">${esc(f.note)}</span>` : ""}`;
+  return h ? `<div class="fzfacts">${h}</div>` : "";
 }
-function fzLeft(x){ const r = recById(x.rid), lim = (r ? fzMonths(r) : 3) * 30, age = daysAgo(x.date); return {age, left: lim - age, lim}; }
 const isMP = r => !!(r && r.mp);
 const mpQ = r => Number(r.mp && r.mp.q) || serves(r);
 const nfmt = n => String(Math.round(n * 10) / 10).replace(".", ",");
@@ -2641,7 +2640,7 @@ function render(){
   const head = t => `<div class="pagehead"><div><h2 class="ptitle">${t}</h2></div></div>`;
   const segRec = () => `<div class="pagehead"><div><h2 class="ptitle">Recetas</h2></div><div class="pacts"><button class="btn primary" id="newRec">＋ Nueva receta</button>
       <div class="more"><button class="iconbtn" id="recMore" aria-label="Más opciones de recetas" aria-expanded="${openMenu === "rec"}">⋯</button>${openMenu === "rec" ? `<div class="menu" role="menu">${CALC_LIST.map(([id, ic, n]) => `<button role="menuitem" data-calcgo="${id}">${ic} ${esc(n)}</button>`).join("")}<button role="menuitem" data-tab="calcular">🧮 Todas las cuentas</button><button role="menuitem" id="catsBtn">Categorías y etiquetas</button></div>` : ""}</div></div></div>` + seg([["recetas", "Recetas"], ["especiales", "Especiales"]], tab);
-  const segDesp = () => head("Despensa") + seg([["despensa", "Freezer"], ["productos", "En casa"]], tab);
+  const segDesp = () => head("Despensa") + seg([["productos", "En casa"], ["despensa", "Freezer"]], tab);
   const nt = h => `<div class="notitle">${h}</div>`;
   const segMas = () => `<div class="pagehead"><div><h2 class="ptitle">Más</h2></div></div>` + seg([["historial", "Historial"], ["guardados", "Menús guardados"], ["datos", "Tus datos"]], tab);
   if (tab === "menu") m.innerHTML = viewMenu();
@@ -2712,7 +2711,7 @@ function dishListHTML(sel){
   const fz = list.filter(r => fzOf(r.id) > 0).sort(by), favs = list.filter(r => r.fav && !fz.includes(r)).sort(by);
   const often = list.filter(r => lm[r.id] && !fz.includes(r) && !favs.includes(r)).sort((a, b) => lm[b.id].count - lm[a.id].count || by(a, b)).slice(0, 6);
   const cur = recById(sel), top = [...fz, ...favs, ...often];
-  let h = grp("En el freezer", fz) + grp("Tus favoritas", favs) + grp("Las que más hacés", often);
+  let h = grp("Tus favoritas", favs) + grp("En el freezer", fz) + grp("Las que más hacés", often);
   if (cur && !top.includes(cur)) h = grp("Elegido", [cur]) + h;
   if (!top.length && !cur) h += `<p class="hint">Marcá recetas con ★ y van a aparecer acá primero.</p>`;
   return h + `<button class="dopt dnone" data-pickdish="">— Nada / sobras —</button><button class="linkbtn dall" id="dishAll">Ver los ${list.length} platos</button>`;
@@ -2730,18 +2729,22 @@ function viewMenu(){
 }
 let fzAdd = false;
 function freezerSection(){
-  const items = state.freezer.filter(x => !isMP(recById(x.rid))).sort((a, b) => a.date.localeCompare(b.date));
-  const recOpts = `<option value="">Elegí la receta…</option>` + state.recipes.filter(r => !isMP(r) && (!isSalsa(r) || r.cat === "Salsa")).sort((a, b) => a.name.localeCompare(b.name, "es")).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("") + `<option value="__otro">Otra cosa (escribir)</option>`;
-  return `<section class="dpsec fzsec"><div class="toolbar" style="margin:0"><div style="margin-right:auto"><h2 class="stitle">🧊 Platos en el freezer</h2>
+  /* el freezer es una despensa: qué hay y cuánto, sin fechas ni vencimientos (lo de una misma receta va en una sola fila) */
+  const rows = [], seen = {};
+  for (const x of state.freezer) { const r = recById(x.rid);
+    if (r) { if (!seen[r.id]) { seen[r.id] = {r, n: 0, u: isMP(r) ? r.mp.u : x.u || ""}; rows.push(seen[r.id]); } seen[r.id].n += Number(x.n) || 0; }
+    else rows.push({x, n: Number(x.n) || 0, u: x.u || ""}); }
+  rows.sort((a, b) => (a.r ? a.r.name : a.x.name || "").localeCompare(b.r ? b.r.name : b.x.name || "", "es"));
+  const recOpts = `<option value="">Elegí la receta…</option>` + state.recipes.filter(r => isMP(r) || !isSalsa(r) || r.cat === "Salsa").sort((a, b) => a.name.localeCompare(b.name, "es")).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("") + `<option value="__otro">Otra cosa (escribir)</option>`;
+  const unit = (w) => w.u || (w.n === 1 ? "porción" : "porc.");
+  return `<section class="dpsec fzsec"><div class="toolbar" style="margin:0"><div style="margin-right:auto"><h2 class="stitle">🧊 En el freezer</h2>
       <p class="hint dintro">Si un plato sale del freezer, no se compra.</p></div>
       <button class="btn small" id="fzAddOpen">${fzAdd ? "Cancelar" : "+ Agregar"}</button></div>
-    ${fzAdd ? `<div class="saveform" style="margin:0"><select id="fzRec" style="max-width:260px">${recOpts}</select><input id="fzName" placeholder="¿Qué es? (ej.: tuco casero)" style="max-width:220px;display:none"><input id="fzN" type="number" min="1" step="1" value="${state.comensales}" style="max-width:80px" aria-label="Porciones"><span class="hint">porciones</span><button class="btn primary small" id="fzSave">Guardar</button></div>` : ""}
-    ${items.length ? `<ul class="fzlist">${items.map(x => { const r = recById(x.rid), age = daysAgo(x.date);
-      const L = fzLeft(x), th = r && r.fz && r.fz.thaw;
-      const st = L.left < 0 ? ` · <b style="color:var(--warn)">⚠ pasó su tiempo (${L.lim / 30} ${L.lim === 30 ? "mes" : "meses"})</b>` : L.left <= 21 ? ` · <b style="color:var(--warn)">⚠ usar pronto: quedan ${L.left} ${L.left === 1 ? "día" : "días"}</b>` : ` · dura hasta ${L.lim / 30} ${L.lim === 30 ? "mes" : "meses"}`;
-      const used = r ? state.days.flatMap((d, k) => ["lunch", "dinner"].filter(f => d[f] === r.id && !(f === "lunch" && d.vianda)).map(f => `${DAYS[k].toLowerCase()} ${f === "lunch" ? "almuerzo" : "cena"}`)) : [];
-      return `<li><span class="fzn">${esc(r ? r.name : x.name)}${r ? ` <button class="open" data-open="${r.id}">ver</button>` : ""}${used.length ? `<span class="fzuse">En la semana: ${esc(used.join(", "))}</span>` : ""}<span class="hint">congelado ${agoText(age)}${st}${th ? ` · descongelar ${th === "directo" ? "no hace falta" : THAW[th]}` : ""}</span></span>
-        <span class="fzq"><button class="iconbtn" data-fzn="${x.id}:-1" aria-label="Una porción menos">−</button><b>${x.n}</b><button class="iconbtn" data-fzn="${x.id}:1" aria-label="Una porción más">+</button><span class="hint">${esc(fzUnit(x, x.n))}</span><button class="x" data-fzdel="${x.id}" aria-label="Quitar" title="Quitar">×</button></span></li>`; }).join("")}</ul>` : `<p class="hint" style="margin:0">Vacío. Cuando congeles algo, agregalo acá o desde la receta con «🧊 Al freezer».</p>`}</section>`;
+    ${fzAdd ? `<div class="saveform" style="margin:0"><select id="fzRec" style="max-width:260px">${recOpts}</select><input id="fzName" placeholder="¿Qué es? (ej.: tuco casero)" style="max-width:220px;display:none"><input id="fzN" type="number" min="1" step="1" value="${state.comensales}" style="max-width:80px" aria-label="Cantidad"><span class="hint">cantidad</span><button class="btn primary small" id="fzSave">Guardar</button></div>` : ""}
+    ${rows.length ? `<ul class="fzlist">${rows.map(w => { const nm = w.r ? w.r.name : w.x.name;
+      const minus = w.r ? `data-fzr="${w.r.id}:-1"` : `data-fzn="${w.x.id}:-1"`, plus = w.r ? `data-fzr="${w.r.id}:1"` : `data-fzn="${w.x.id}:1"`, del = w.r ? `data-fzrdel="${w.r.id}"` : `data-fzdel="${w.x.id}"`;
+      return `<li><span class="fzn">${esc(nm)}${w.r ? ` <button class="open" data-open="${w.r.id}">ver</button>` : ""}</span>
+        <span class="fzq"><button class="iconbtn" ${minus} aria-label="Uno menos de ${esc(nm)}">−</button><b>${nfmt(w.n)}</b><button class="iconbtn" ${plus} aria-label="Uno más de ${esc(nm)}">+</button><span class="hint">${esc(unit(w))}</span><button class="x" ${del} aria-label="Quitar ${esc(nm)}" title="Quitar">×</button></span></li>`; }).join("")}</ul>` : `<p class="hint" style="margin:0">Vacío. Cuando congeles algo, agregalo acá o desde la receta con «🧊 Anotar en el freezer».</p>`}</section>`;
 }
 function prepOptions(){
   const by = (a, b) => a.name.localeCompare(b.name, "es"), opt = r => `<option value="${r.id}">${esc(r.name)}${isMP(r) ? " · rinde " + esc(mpYield(r)) + (fzOf(r.id) ? " · hay " + nfmt(fzOf(r.id)) : "") : ""}</option>`;
@@ -2763,23 +2766,7 @@ function mpWeekBox(){
     <ul class="preplist mplist">${preps.length ? preps.map(li).join("") : `<span class="hint">Nada por ahora.</span>`}</ul>
     <select class="salsa prepadd" id="prepAdd" aria-label="Agregar meal prep">${prepOptions()}</select></section>`;
 }
-function viewMP(){
-  const by = (x, y) => x.name.localeCompare(y.name, "es");
-  const all = state.recipes.filter(isMP).sort(by);
-  const low = all.filter(mpAlert), have = all.filter(r => fzOf(r.id) > 0 && !mpAlert(r)), rest = all.filter(r => !low.includes(r) && !have.includes(r));
-  const row = r => { const n = fzOf(r.id), inW = state.preps.includes(r.id);
-    const old = state.freezer.filter(x => x.rid === r.id).map(fzLeft).sort((a, b) => a.left - b.left)[0];
-    const sub = n <= 0 ? (state.mpSeen[r.id] ? "Se terminó" : "Rinde " + mpYield(r) + " por tanda") : old && old.left < 0 ? "⚠ Lo más viejo pasó su tiempo" : old && old.left <= 21 ? `⚠ Lo más viejo vence en ${old.left} días` : "Rinde " + mpYield(r) + " por tanda";
-    return `<div class="dprow"><div class="dpn"><button class="dpname" data-open="${r.id}">${esc(r.name)}</button><small${/⚠/.test(sub) ? ' class="warn"' : ""}>${esc(sub)}</small></div>
-      <div class="mpq"><button class="iconbtn sm" data-mpst="${r.id}:-1" aria-label="Usé uno de ${esc(r.name)}">−</button><b>${nfmt(n)}</b><button class="iconbtn sm" data-mpst="${r.id}:1" aria-label="Agregar uno de ${esc(r.name)}">+</button><span class="hint">${esc(r.mp.u)}</span></div>
-      ${inW ? `<span class="hint dpw">✓ en la semana</span>` : `<button class="btn small dpw" data-mpweek="${r.id}">+ Semana</button>`}</div>`; };
-  let h = `<section class="dpsec"><h2 class="stitle">🥫 Meal prep guardado</h2>`;
-  if (low.length) h += `<h3 class="dsub warn">Se está terminando</h3>` + low.map(row).join("");
-  if (have.length) h += `<h3 class="dsub">Lo que tenés</h3>` + have.map(row).join("");
-  if (!low.length && !have.length) h += `<p class="hint dintro">No tenés salsas ni caldos guardados. Cuando hagas una tanda, tocá «Listo» arriba y se suma acá.</p>`;
-  if (rest.length) h += `<details class="rfold dfold"><summary><span>${low.length || have.length ? "Otras preparaciones" : "Tus preparaciones"}</span><small>${rest.length}</small></summary><div class="rfin">${rest.map(row).join("")}</div></details>`;
-  return freezerSection() + mpWeekBox() + h + `</section>`;
-}
+function viewMP(){ return freezerSection() + mpWeekBox(); }
 function renderSheet(){
   const root = $("#sheetRoot"); if (!root) return;
   if (recSheet && tab === "recetas") { const k = root.querySelector(".sheet") ? root.querySelector(".sheet").scrollTop : 0; root.innerHTML = recSheetHTML(); root.querySelector(".sheet").scrollTop = k; return; }
@@ -3008,7 +2995,7 @@ function suggestFor(i, f, o, lm, exclude){
   for (const r of cands) {
     let sc = Math.random() * 1.2;
     if (o.fav && r.fav) sc += 1;
-    const fzn = fzOf(r.id); if (fzn) sc += 1.5 + (state.freezer.some(x => x.rid === r.id && fzLeft(x).left <= 30) ? 1 : 0);
+    const fzn = fzOf(r.id); if (fzn) sc += 1.5;
     for (const t of o.tags) if ((r.tags || []).includes(t)) sc += .8;
     const x = lm[r.id]; if (o.recent && x) { const n = daysAgo(x.date); if (n < 14) sc -= 2.5; else if (n < 28) sc -= .8; }
     sc -= .6 * (catCount[r.cat] || 0);
@@ -3505,7 +3492,7 @@ function renderModal(){
   let body;
   if (!modal.edit) {
     const n = recipeUseCount(d.id), lmx = lastMade()[d.id], f = modal.people / serves(d), mpd = isMP(d), cost = recipeCost(d, modal.people);
-    const meta = [d.cat, timeLabel(d), mpd ? "rinde " + mpYield(d) + " por tanda" : "", !isSide(d) && !d.special && d.vianda ? "va en vianda" : "", d.fz && d.fz.can !== false ? "se congela " + fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses") : ""].filter(Boolean);
+    const meta = [d.cat, timeLabel(d), mpd ? "rinde " + mpYield(d) + " por tanda" : "", !isSide(d) && !d.special && d.vianda ? "va en vianda" : ""].filter(Boolean);
     const ingUl = (r, fac) => `<ul class="ingl">${(r.rows || []).filter(x => !/^\d*\s*masas? de tarta/i.test(rowText(x, fac))).map(x => { const [q, nm] = rowParts(x, fac); return `<li><b>${esc(q || "")}</b><span>${esc(q ? nm.replace(/^de /, "") : nm.charAt(0).toUpperCase() + nm.slice(1))}</span></li>`; }).join("") || "<li><span>—</span></li>"}</ul>`;
     const parts = partsX(d, modal.people, modal.side);
     const ings = parts.length ? `<h4 class="rsub">${esc(ownLabel(d))}</h4>${ingUl(d, f)}` + parts.map(pt => `<h4 class="rsub">${esc(pt.part)} · <button class="linkbtn" data-open="${pt.r.id}" data-people="${Math.round(pt.people * 10) / 10}">${esc(pt.r.name)}</button></h4>${ingUl(pt.r, pt.people / serves(pt.r))}`).join("") : ingUl(d, f);
@@ -3523,7 +3510,7 @@ function renderModal(){
       <div class="racts"><button class="btn primary" id="mCook">👩‍🍳 Cocinar</button><button class="btn" id="mBuy" aria-pressed="${!!modal.buy}">🛒 Lista de compras</button>${recById(d.id) && !isSide(d) && !isMP(d) ? `<button class="btn" id="mWeek" aria-pressed="${!!modal.week}">📅 A la semana</button>` : ""}</div>
       ${modal.week ? toWeekPanel(d) : ""}
       <div class="rppl"><span>Para</span><button class="iconbtn" id="mPm" aria-label="Menos">−</button><b>${mpd ? nfmt(f) : modal.people}</b><button class="iconbtn" id="mPp" aria-label="Más">+</button><span>${mpd ? (f === 1 ? "tanda" : "tandas") : modal.people === 1 ? "persona" : "personas"}</span>${!mpd && modal.people !== serves(d) ? `<span class="hint">· la receta es para ${serves(d)}</span>` : ""}${cost.tot > 0 ? `<span class="hint">· aprox. ${money(cost.tot)}</span>` : ""}</div>
-      ${modal.fz ? `${d.fz && d.fz.can === false ? `<p class="warnline">Ojo: según su ficha, esta receta no conviene congelarla.</p>` : ""}<div class="saveform"><span>🧊 ${mpd ? "¿Cuánto guardaste?" : "¿Cuántas porciones congelaste?"}${d.fz && d.fz.can !== false ? ` <span class="hint">(dura ${fzMonths(d)} ${fzMonths(d) === 1 ? "mes" : "meses"})</span>` : ""}</span><input id="mFzN" type="number" min="1" step="1" value="${mpd ? mpQ(d) * f : modal.vn || state.comensales}" style="max-width:80px">${mpd ? `<span class="hint">${esc(d.mp.u)}</span>` : ""}<button class="btn small primary" id="mFzSave">Guardar en el freezer</button></div>` : ""}
+      ${modal.fz ? `${d.fz && d.fz.can === false ? `<p class="warnline">Ojo: según su ficha, esta receta no conviene congelarla.</p>` : ""}<div class="saveform"><span>🧊 ${mpd ? "¿Cuánto guardaste?" : "¿Cuántas porciones congelaste?"}</span><input id="mFzN" type="number" min="1" step="1" value="${mpd ? mpQ(d) * f : modal.vn || state.comensales}" style="max-width:80px">${mpd ? `<span class="hint">${esc(d.mp.u)}</span>` : ""}<button class="btn small primary" id="mFzSave">Guardar en el freezer</button></div>` : ""}
       ${modal.vn ? `<p class="rnote">🍱 Incluye ${modal.vn} ${modal.vn === 1 ? "porción" : "porciones"} para la vianda de mañana.</p>` : ""}
       ${d.note && !noteRepeatsPrev(d) ? `<p class="rnote">${esc(d.note)}</p>` : ""}
       ${d.prev && d.prev.when ? `<p class="rnote">⏰ ${d.prev.when === "noche" ? "La noche anterior" : "Unas horas antes"}: ${esc(d.prev.text)}</p>` : ""}
@@ -3535,7 +3522,7 @@ function renderModal(){
         <div class="rcol">${d.before ? `<h3 class="rsec">Antes de empezar</h3><ul class="stepl dots">${ledItems("before", d.before).map(x => `<li><span>•</span><div>${esc(x.t)}</div></li>`).join("")}</ul>` : ""}
           <h3 class="rsec${steps.length ? " rsecx" : ""}">Preparación${steps.length ? `<button class="linkbtn" data-cookgo="1">👩‍🍳 Ver en tarjetas</button>` : ""}</h3>${steps.length ? `<ol class="stepl">${steps.map((x, k) => `<li><span>${k + 1}</span><div>${esc(x)}</div></li>`).join("")}</ol>` : `<p class="hint">—</p>`}
           ${d.serve ? `<h3 class="rsec">Para terminar y servir</h3><ol class="stepl">${ledItems("serve", d.serve).map((x, k) => `<li><span>${k + 1}</span><div>${esc(x.t)}</div></li>`).join("")}</ol>` : ""}
-          <div class="rfolds">${fold("Horarios", d.timeline ? `<p class="hint" style="margin:0 0 8px">Contando desde que arrancás. En «Cocinar» hay un reloj que te avisa en cada horario.</p><ul class="tll">${ledItems("timeline", d.timeline).map(x => `<li><b>${esc(x.w ? tlLabel(x.w) : "")}</b><span>${esc(x.t)}</span></li>`).join("")}</ul>` : "", false, d.timeline ? "qué va a cada hora" : "")}${fold("Tips", d.tips ? `<ul class="stepl dots">${ledItems("tips", d.tips).map(x => `<li><span>•</span><div>${esc(x.t)}</div></li>`).join("")}</ul>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz ? (d.fz.can === false ? "no conviene" : fzMonths(d) + (fzMonths(d) === 1 ? " mes" : " meses")) : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
+          <div class="rfolds">${fold("Horarios", d.timeline ? `<p class="hint" style="margin:0 0 8px">Contando desde que arrancás. En «Cocinar» hay un reloj que te avisa en cada horario.</p><ul class="tll">${ledItems("timeline", d.timeline).map(x => `<li><b>${esc(x.w ? tlLabel(x.w) : "")}</b><span>${esc(x.t)}</span></li>`).join("")}</ul>` : "", false, d.timeline ? "qué va a cada hora" : "")}${fold("Tips", d.tips ? `<ul class="stepl dots">${ledItems("tips", d.tips).map(x => `<li><span>•</span><div>${esc(x.t)}</div></li>`).join("")}</ul>` : "")}${fold("🧊 Freezer", d.fz ? fzFacts(d) : "", false, d.fz && d.fz.can === false ? "no conviene" : "")}${fold("Historial", lmx ? `<p class="hint" style="margin:0">Última vez el ${fmtDay(lmx.date)} · ${lmx.count} ${lmx.count === 1 ? "vez" : "veces"} en el historial.</p>` : "", false, lmx ? agoText(daysAgo(lmx.date)) : "")}</div></div></div>`;
   } else {
     body = `<div class="head edhead"><h2>${d.id ? "Editar receta" : "Nueva receta"}</h2><button class="btn small" id="mCancel">Cancelar</button><button class="btn small primary" id="mSave">Guardar</button></div>
       ${modal.error ? `<div class="err">${esc(modal.error)}</div>` : ""}
@@ -3585,7 +3572,6 @@ function renderModal(){
       <div class="mpform" id="mpForm"${d.mp ? "" : ` style="display:none"`}><span class="hint" style="font-weight:600">🥫 Cada tanda rinde</span><input id="fMpQ" type="number" min="0.5" step="0.5" value="${d.mp ? mpQ(d) : ""}" placeholder="6" aria-label="Cantidad"><input id="fMpU" list="mpUnits" value="${esc((d.mp && d.mp.u) || "")}" placeholder="frascos, cubitos, porciones…" aria-label="Unidad"><datalist id="mpUnits"><option value="frascos"><option value="cubitos"><option value="porciones"><option value="potes"><option value="litros"><option value="bolsitas"></datalist><span class="hint">Avisar cuando queden</span><input id="fMpMin" type="number" min="0" step="1" value="${d.mp && d.mp.min ? d.mp.min : ""}" placeholder="${d.mp ? mpMin(d) : 2}" aria-label="Mínimo"><span class="hint">o menos</span></div>
       <details data-dk="fz"${d.fz ? " open" : ""}><summary class="hint" style="cursor:pointer;font-weight:600">🧊 Ficha de freezer</summary>
         <div class="fzform"><label class="vchk"><input type="checkbox" id="fFzCan"${!d.fz || d.fz.can !== false ? " checked" : ""}> Se puede congelar</label>
-        <label class="f">Dura (meses)<input id="fFzM" type="number" min="1" max="12" step="1" value="${d.fz && d.fz.m ? d.fz.m : ""}" placeholder="3"></label>
         <label class="f">Cómo descongelar<select id="fFzThaw"><option value="">—</option>${Object.entries(THAW).map(([k, v]) => `<option value="${k}"${d.fz && d.fz.thaw === k ? " selected" : ""}>${v.charAt(0).toUpperCase() + v.slice(1)}</option>`).join("")}</select></label>
         <label class="f wide">Cómo recalentar o cocinar<input id="fFzRe" value="${esc((d.fz && d.fz.re) || "")}" placeholder="Ej.: horno 180 °C, 20 min tapado"></label>
         <label class="f wide">Nota<input id="fFzNote" value="${esc((d.fz && d.fz.note) || "")}" placeholder="Ej.: congelar crudas, separadas con film"></label></div></details>
@@ -3706,7 +3692,7 @@ function readDraft(){
     d.prev = {when: v("fPW") || "", text: (v("fPT") || "").trim()}; d.link = v("fLink").trim(); d.fav = !!document.getElementById("fFav")?.checked; if (document.getElementById("fMp")) { if (document.getElementById("fMp").checked) d.mp = {q: Number(v("fMpQ")) || serves(d), u: (v("fMpU") || "porciones").trim(), ...(Number(v("fMpMin")) > 0 ? {min: Number(v("fMpMin"))} : {})}; else delete d.mp; }
     if (document.getElementById("fVianda")) d.vianda = document.getElementById("fVianda").checked; if (document.querySelector(".fSide")) d.sides = [...document.querySelectorAll(".fSide:checked")].map(x => x.value); { const pr = v("fPart"); d.parts = pr ? [{rid: pr, label: /masa/i.test((recById(pr) || {}).name || "") ? "Masa" : (recById(pr) || {}).name}] : []; } { const mf = v("fMoldF"), mx = Number(v("fMoldX")), my = Number(v("fMoldY")); d.mold = mf && mx > 0 ? {f: mf, x: mx, y: mf === "rect" ? (my || mx) : null} : null; } d.special = !!document.getElementById("fSpec")?.checked; if (d.special) spOf(d);
     d.serves = Math.max(1, Math.round(Number(v("fServes")) || 3)); for (const k of Object.keys(LED)) { const box = document.querySelector(`[data-led-key="${k}"]`); if (box) d[k] = ledText(k, ledCollect(box)); }
-    if (document.getElementById("fFzCan")) { const can = document.getElementById("fFzCan").checked, m = Math.round(Number(v("fFzM")) || 0), th = v("fFzThaw") || "", re = (v("fFzRe") || "").trim(), nt = (v("fFzNote") || "").trim();
+    if (document.getElementById("fFzCan")) { const can = document.getElementById("fFzCan").checked, m = (d.fz && d.fz.m) || 0, th = v("fFzThaw") || "", re = (v("fFzRe") || "").trim(), nt = (v("fFzNote") || "").trim();
       d.fz = (!can || m || th || re || nt || d.fz) ? {can, m: m || null, thaw: th, re, note: nt} : undefined; if (!d.fz) delete d.fz; } }
   (d.rows || []).forEach((x, k) => {
     const q = v("rq-" + k), u = v("ru-" + k), n = v("rn-" + k), pp = v("rp-" + k);
@@ -5321,8 +5307,10 @@ document.addEventListener("click", async e => {
   if (t.id === "fzAddOpen") { fzAdd = !fzAdd; return render(); }
   if (t.id === "fzSave") { const rid = $("#fzRec").value, nm = ($("#fzName").value || "").trim(), n = Math.round(Number($("#fzN").value) || 0);
     if (!rid || (rid === "__otro" && !nm) || n < 1) { toast("Elegí qué es y cuántas porciones"); return; }
-    state.freezer.push({id: newId("f", state.freezer), rid: rid === "__otro" ? null : rid, name: rid === "__otro" ? nm : "", n, date: isoDate(new Date())}); fzAdd = false; save(); render(); toast("Guardado en el freezer"); return; }
+    if (rid === "__otro") state.freezer.push({id: newId("f", state.freezer), rid: null, name: nm, n, date: isoDate(new Date())}); else fzAddUnits(rid, n, isMP(recById(rid)) ? recById(rid).mp.u : ""); fzAdd = false; save(); render(); toast("Guardado en el freezer"); return; }
   if (t.dataset.fzn) { const [id, k] = t.dataset.fzn.split(":"); const x = state.freezer.find(y => y.id === id); if (x) { x.n = Math.max(0, (Number(x.n) || 0) + Number(k)); if (!x.n) state.freezer = state.freezer.filter(y => y !== x); save(); render(); } return; }
+  if (t.dataset.fzr) { const [id, k] = t.dataset.fzr.split(":"), r = recById(id); if (r) { if (+k > 0) { const e = state.freezer.find(y => y.rid === id); fzAddUnits(id, 1, isMP(r) ? r.mp.u : e ? e.u : ""); } else if (fzOf(id) > 0) fzTake(id, 1); save(); render(); } return; }
+  if (t.dataset.fzrdel) { const r = recById(t.dataset.fzrdel); state.freezer = state.freezer.filter(y => y.rid !== t.dataset.fzrdel); save(); render(); toast("Quitado del freezer" + (r ? ": " + r.name : "")); return; }
   if (t.dataset.fzdel) { state.freezer = state.freezer.filter(y => y.id !== t.dataset.fzdel); save(); render(); toast("Quitado del freezer"); return; }
   if (t.id === "mFz") { modal.fz = !modal.fz; return renderModal(); }
   if (t.id === "mFzSave") { const n = Math.round(Number($("#mFzN").value) || 0); if (n < 1) return toast("Poné cuántas porciones");
