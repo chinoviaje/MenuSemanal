@@ -2736,7 +2736,7 @@ function freezerSection(){
     else rows.push({x, n: Number(x.n) || 0, u: x.u || ""}); }
   rows.sort((a, b) => (a.r ? a.r.name : a.x.name || "").localeCompare(b.r ? b.r.name : b.x.name || "", "es"));
   const recOpts = `<option value="">Elegí la receta…</option>` + state.recipes.filter(r => isMP(r) || !isSalsa(r) || r.cat === "Salsa").sort((a, b) => a.name.localeCompare(b.name, "es")).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("") + `<option value="__otro">Otra cosa (escribir)</option>`;
-  const unit = (w) => w.u || (w.n === 1 ? "porción" : "porc.");
+  const unit = (w) => w.u || (w.n === 1 ? "porción" : "porciones");
   return `<section class="dpsec fzsec"><div class="toolbar" style="margin:0"><div style="margin-right:auto"><h2 class="stitle">🧊 En el freezer</h2>
       <p class="hint dintro">Si un plato sale del freezer, no se compra.</p></div>
       <button class="btn small" id="fzAddOpen">${fzAdd ? "Cancelar" : "+ Agregar"}</button></div>
