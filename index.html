@@ -2885,6 +2885,12 @@ function weekHead(){
         <button role="menuitem" id="planPdf"${empty ? " disabled" : ""}>🖨️ Imprimir el plan de la semana</button>`}
         <button role="menuitem" id="clearWeek"${empty ? " disabled" : ""}>Vaciar la semana</button></div>` : ""}</div></div></div>${wkSwitch()}`;
 }
+/* desde el viernes, si la semana que viene sigue vacía: un aviso con un toque para armarla */
+function nextNudge(){
+  if (viewNext || todayIdx() < 4 || (state.nextWeek && daysHaveContent(state.nextWeek.days))) return "";
+  const nm = new Date(mondayOf(new Date())); nm.setDate(nm.getDate() + 7);
+  return `<div class="confirm nextnudge" style="margin-bottom:12px"><span style="flex:1;min-width:180px">La semana que viene (desde el lunes ${nm.getDate()}) todavía está vacía.</span><button class="btn small primary" id="nextBuild">✨ Armarla</button></div>`;
+}
 /* Esta semana / La que viene: aparece desde el viernes, o si ya empezaste a armar la próxima */
 function wkSwitch(){
   if (!viewNext && !state.nextWeek && todayIdx() < 4) return "";
@@ -2907,7 +2913,7 @@ function slotBtn(i, f){
 }
 function viewMenuMeals(sub){
   const empty = weekIsEmpty();
-  let h = weekHead() + sub;
+  let h = weekHead() + sub + nextNudge();
   const rem = weekReminders(), ti = viewNext ? -1 : todayIdx();
   if (planOpen) h += planPanel();
   if (histOpen) { const ex = state.history.find(x => x.kind === "semana" && x.date === histOpen);
@@ -3069,7 +3075,7 @@ function planPanel(){
   return `<section class="planbox"><div class="toolbar" style="margin:0"><h3 style="margin-right:auto">✨ Armar la semana</h3><button class="btn small" id="planClose">Cerrar</button></div>
     ${planMealsRow(o)}
     <div class="planrow">${n ? `<button class="btn primary" id="planGo">Armar ${n} ${n === 1 ? "comida" : "comidas"}</button>` : all ? `<button class="btn primary" id="planRedo">🎲 Cambiar todas por otras</button>` : `<button class="btn primary" disabled>No hay comidas para armar</button>`}
-      ${lastFilled.length ? `<button class="btn" id="planAgain">🎲 Otras para las ${lastFilled.length} que armé</button>` : ""}</div>
+      ${lastFilled.length && !(n === 0 && lastFilled.length >= all) ? `<button class="btn" id="planAgain">🎲 Otras para las ${lastFilled.length} que armé</button>` : ""}</div>
     <p class="hint" style="margin:0">${prefs.length ? "Con " + esc(prefs.join(", ")) + "." : "Elige variado, sin repetir platos."} Después cambiás el que quieras tocándolo. <button class="linkbtn" id="planMoreBtn" aria-expanded="${planMore}">${planMore ? "Menos opciones" : "Más opciones"}</button></p>
     ${more}</section>`;
 }
@@ -5284,6 +5290,7 @@ document.addEventListener("click", async e => {
   if (t.id === "priceSave") { try { const r = applyPrices($("#priceIn").value); save(); priceMsg = `✓ ${r.n} precios guardados${r.up ? ` · ${r.up} subieron` : ""}${r.down ? ` · ${r.down} bajaron` : ""}`; render(); toast(priceMsg.slice(2)); } catch (err) { toast(err.message || "No pude leer los precios"); } return; }
   if (t.dataset.junlink) { const p = prodById(t.dataset.junlink); if (p) { delete p.jumbo; save(); render(); toast("Listo: la próxima vez lo vuelve a buscar"); } return; }
   if (t.id === "goPlan") { tab = "menu"; lsSet(LS_TAB, tab); planOpen = true; render(); window.scrollTo(0, 0); return; }
+  if (t.id === "nextBuild") { if (!viewNext) enterNext(); planOpen = true; lastFilled = []; savedConfirm = null; openMenu = null; render(); window.scrollTo(0, 0); return; }
   if (t.id === "planOpen") { planOpen = !planOpen; histOpen = false; saveOpen = false; return render(); }
   if (t.id === "planClose") { planOpen = false; lastFilled = []; return render(); }
   if (t.dataset.plan) { state.planner[t.dataset.plan] = t.dataset.val; save(); return render(); }
