@@ -2704,8 +2704,8 @@ function dishListHTML(sel){
   const meta = r => [fzOf(r.id) ? `🧊 ${fzOf(r.id)} en el freezer` : "", r.tTotal ? fmtMin(r.tTotal) : "", r.prev && r.prev.when === "noche" ? "⏰ se empieza la noche anterior" : ""].filter(Boolean).join(" · ");
   const opt = r => `<button class="dopt${r.id === sel ? " on" : ""}${fzOf(r.id) ? " fz" : ""}" data-pickdish="${r.id}"><span>${esc(r.name)}${meta(r) ? `<small>${esc(meta(r))}</small>` : ""}</span>${r.id === sel ? "<b aria-hidden=\"true\">✓</b>" : ""}</button>`;
   const grp = (t, l) => l.length ? `<div class="dgrp">${esc(t)}</div>` + l.map(opt).join("") : "";
-  const q = dishQ.trim().toLowerCase();
-  if (q) { const hit = list.filter(r => r.name.toLowerCase().includes(q) || ingLines(r, serves(r)).join(" ").toLowerCase().includes(q)).sort(by);
+  const q = srchFold(dishQ.trim());
+  if (q) { const hit = list.filter(r => srchFold(r.name).includes(q) || srchFold(ingLines(r, serves(r)).join(" ")).includes(q)).sort(by);
     return hit.length ? hit.map(opt).join("") : `<p class="hint">No hay platos con «${esc(dishQ)}».</p>`; }
   if (dishAll) { const cats = [...new Set(list.map(r => r.cat))].sort((a, b) => catIdx(a) - catIdx(b));
     return cats.map(c => grp(c, list.filter(r => r.cat === c).sort(by))).join(""); }
@@ -3341,9 +3341,11 @@ function renderCats(){
 function starBtn(r){ return `<button class="star" data-fav="${r.id}" aria-pressed="${!!r.fav}" title="${r.fav ? "Quitar de favoritos" : "Agregar a favoritos"}" aria-label="${r.fav ? "Quitar de favoritos" : "Agregar a favoritos"}">${r.fav ? "★" : "☆"}</button>`; }
 const QUICK_CATS = [["Todas", "Todas"], ["★ Favoritos", "★ Favoritas"], ["🍱 Para vianda", "🍱 Vianda"], ["🥫 Meal prep", "🥫 Meal prep"]];
 const recFilterN = () => (QUICK_CATS.some(([k]) => k === recFilter.cat) ? 0 : 1) + (recFilter.tag ? 1 : 0) + (recFilter.quick ? 1 : 0) + (recFilter.long ? 1 : 0);
+/* buscar sin importar tildes ni mayúsculas: «noquis» encuentra «Ñoquis», «pure» encuentra «Puré» */
+function srchFold(x){ return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function recList(){
   const lm = lastMade();
-  const q = recFilter.q.trim().toLowerCase();
+  const q = srchFold(recFilter.q.trim());
   return state.recipes.filter(r => {
     const f = recFilter.cat;
     if (f === "Platos" && isSide(r)) return false;
@@ -3356,7 +3358,7 @@ function recList(){
     if (recFilter.tag && !(r.tags || []).includes(recFilter.tag)) return false;
     if (recFilter.quick && !(r.tTotal && r.tTotal <= 30)) return false;
     if (recFilter.long && (r.special || isSalsa(r) || (lm[r.id] && daysAgo(lm[r.id].date) < 28))) return false;
-    return !q || r.name.toLowerCase().includes(q) || ingLines(r, serves(r)).join(" ").toLowerCase().includes(q);
+    return !q || srchFold(r.name).includes(q) || srchFold(ingLines(r, serves(r)).join(" ")).includes(q);
   }).sort((a,b) => recFilter.long ? ((!!b.fav - !!a.fav) || (lm[a.id] ? lm[a.id].date : "") .localeCompare(lm[b.id] ? lm[b.id].date : "") || a.name.localeCompare(b.name, "es")) : a.name.localeCompare(b.name, "es"));
 }
 let recSheet = false;
@@ -3411,8 +3413,8 @@ function viewProductosAll(){
   const usage = {};
   state.recipes.forEach(r => itemsOf(r).forEach(it => (usage[it.p] = usage[it.p] || []).push(r.name)));
   let h = `<div class="toolbar"><h2>Productos</h2><span class="hint">Los que se pueden elegir como ingredientes. g y ml se suman y pasan a kg / l.</span><button class="btn primary" id="newProd">Agregar producto</button></div><!--SUB-->${priceOpen ? pricePanel() : ""}<div class="ptable"><table><thead><tr><th>Producto</th><th title="Tocala para cambiarla">Unidad</th><th title="Lo que ya tenés: se descuenta de la lista de compras">🏠 En casa</th><th>Marca</th><th title="Cómo viene: pote, paquete, botella… y cuánto trae">Presentación</th><th>Comercio</th><th>Recetas</th><th></th></tr></thead><tbody>`;
-  const need = weekNeeds(), q = prodQ.trim().toLowerCase();
-  const sorted = [...state.products].filter(p => (prodView !== "encasa" || state.stock[p.id] !== undefined) && (!q || (p.name + " " + (p.brand || "")).toLowerCase().includes(q))).sort((a,b) => (SHOPS.indexOf(a.shop) - SHOPS.indexOf(b.shop)) || a.name.localeCompare(b.name,"es"));
+  const need = weekNeeds(), q = srchFold(prodQ.trim());
+  const sorted = [...state.products].filter(p => (prodView !== "encasa" || state.stock[p.id] !== undefined) && (!q || srchFold(p.name + " " + (p.brand || "")).includes(q))).sort((a,b) => (SHOPS.indexOf(a.shop) - SHOPS.indexOf(b.shop)) || a.name.localeCompare(b.name,"es"));
   if (!sorted.length) h += `<tr><td colspan="8" class="hint" style="padding:14px">${prodView === "encasa" ? "Todavía no anotaste nada que tengas en casa. En «Todos», escribí cuánto tenés en la columna 🏠 En casa." : "No hay productos con ese nombre."}</td></tr>`;
   for (const p of sorted) {
     const sv = state.stock[p.id], nd = need[p.id] || 0, ul = p.unit === "g" || p.unit === "ml" ? p.unit : (p.plural || p.unit);
@@ -4744,23 +4746,37 @@ function remStep(t){
   if (k > 0 && !t.slice(0, k).includes("(")) t = t.slice(0, k) + " (" + t.slice(k + 2).replace(/[.\s]+$/, "") + ")";
   return /^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }
-function weekReminders(){
-  const out = DAYS.map(() => []);
-  state.days.forEach((d0, i) => { const d = d0.lunchOff || d0.dinnerOff ? Object.assign({}, d0, d0.lunchOff ? {lunch: null, lunchSalsa: null} : {}, d0.dinnerOff ? {dinner: null, dinnerSalsa: null} : {}) : d0;
+/* avisos por día; out.prev = los de la noche anterior al lunes (el domingo de la semana anterior) */
+function remsOf(days, nextMon){
+  const out = DAYS.map(() => []); out.prev = [];
+  const feeds = i => i === 6 ? !!nextMon : !!(days[i + 1] || {}).vianda;
+  const sp = (i, f) => state.comensales + (f === "dinner" && feeds(i) ? viandaN() : 0);
+  const night = (i, lbl, body) => (i ? out[i - 1] : out.prev).push({kind: "manana", lbl, body, text: `Para mañana (${lbl}): ${body}`});
+  days.forEach((d0, i) => { const d = d0.lunchOff || d0.dinnerOff ? Object.assign({}, d0, d0.lunchOff ? {lunch: null, lunchSalsa: null} : {}, d0.dinnerOff ? {dinner: null, dinnerSalsa: null} : {}) : d0;
     const pz = n => n + " " + (n === 1 ? "porción" : "porciones");
-    if (feedsVianda(i) && recById(d.dinner)) out[i].push({kind: "hoy", text: d.dinnerFz ? `Cena del freezer: separá ${pz(viandaN())} para la vianda de mañana` : `Cena: cociná para ${state.comensales + viandaN()} y separá ${pz(viandaN())} para la vianda de mañana`});
+    if (feeds(i) && recById(d.dinner)) out[i].push({kind: "hoy", text: d.dinnerFz ? `Cena del freezer: separá ${pz(viandaN())} para la vianda de mañana` : `Cena: cociná para ${state.comensales + viandaN()} y separá ${pz(viandaN())} para la vianda de mañana`});
     for (const [f, label] of [["lunch", "el almuerzo"], ["dinner", "la cena"]]) { const r = recById(d[f]); if (!r || !d[f + "Fz"] || (f === "lunch" && d.vianda)) continue;
       const th = r.fz && r.fz.thaw;
-      if (th === "directo") out[i].push({kind: "hoy", text: `${label.charAt(0).toUpperCase() + label.slice(1)}: ${r.name.toLowerCase()} sale directo del freezer (${pz(slotPeople(i, f))})${r.fz.re ? ". " + r.fz.re : ", sin descongelar"}`});
-      else if (th === "micro") out[i].push({kind: "hoy", text: `${label.charAt(0).toUpperCase() + label.slice(1)}: descongelá ${pz(slotPeople(i, f))} de ${r.name.toLowerCase()} en el microondas`});
-      else out[(i + 6) % 7].push({kind: "manana", text: `Para mañana (${label} del ${d.day.toLowerCase()}): pasá ${pz(slotPeople(i, f))} de ${r.name.toLowerCase()} del freezer a la heladera`}); }
+      if (th === "directo") out[i].push({kind: "hoy", text: `${label.charAt(0).toUpperCase() + label.slice(1)}: ${r.name.toLowerCase()} sale directo del freezer (${pz(sp(i, f))})${r.fz.re ? ". " + r.fz.re : ", sin descongelar"}`});
+      else if (th === "micro") out[i].push({kind: "hoy", text: `${label.charAt(0).toUpperCase() + label.slice(1)}: descongelá ${pz(sp(i, f))} de ${r.name.toLowerCase()} en el microondas`});
+      else night(i, `${label} del ${d.day.toLowerCase()}`, `pasá ${pz(sp(i, f))} de ${r.name.toLowerCase()} del freezer a la heladera`); }
     for (const [f, label] of [["lunch","el almuerzo"],["lunchSalsa","el almuerzo"],["dinner","la cena"],["dinnerSalsa","la cena"]]) {
       if (d.vianda && f.startsWith("lunch")) continue;
       const r = recById(d[f]); if (!r || !r.prev || !r.prev.when) continue;
-      if (r.prev.when === "noche") { const j = (i + 6) % 7; out[j].push({kind: "manana", text: `Para mañana (${label} del ${d.day.toLowerCase()}): ${remStep(r.prev.text || "preparar " + r.name)}`}); }
+      if (r.prev.when === "noche") night(i, `${label} del ${d.day.toLowerCase()}`, remStep(r.prev.text || "preparar " + r.name));
       else out[i].push({kind: "hoy", text: `Temprano, para ${label}: ${remStep(r.prev.text || "preparar " + r.name)}`});
     }
   });
+  return out;
+}
+function weekReminders(){
+  const out = remsOf(state.days, state.nextMonVianda);
+  // lo del lunes que va la noche anterior: se muestra en el mismo lunes (antes caía en el domingo de esta misma semana, que viene después)
+  out.prev.reverse().forEach(x => out[0].unshift({kind: "manana", text: `El domingo a la noche (para ${x.lbl}): ${x.body}`}));
+  // el domingo avisa lo del lunes de la semana que viene, si ya está armada
+  const nw = !viewNext && state.nextWeek;
+  if (nw && daysHaveContent(nw.days)) { const nd = nw.days.slice(); if (state.nextMonVianda && nd[0]) nd[0] = Object.assign({}, nd[0], {vianda: true});
+    out[6].push(...remsOf(nd, nw.nextMon).prev.map(x => ({kind: "manana", text: x.text}))); }
   return out;
 }
 
