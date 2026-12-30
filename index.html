@@ -286,7 +286,8 @@ button.schip{cursor:pointer;font-family:inherit}
 .su-opts{display:flex;flex-wrap:wrap;gap:6px}.su-buy small{flex-basis:100%;color:var(--muted)}
 .su-done{text-align:center;font-size:1.2rem;margin:20px 0;font-weight:700;color:var(--ok)}
 .sidepick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 10px;background:var(--soft, rgba(0,0,0,.03));border-radius:10px}
-.sidepick label{font-weight:700}.sidepick select{width:auto;max-width:100%}
+.sidepick label{font-weight:700}.sidepick select{flex:1 1 200px;width:auto;min-width:0;max-width:100%}
+.sheet{grid-template-columns:minmax(0,1fr)}
 .ptable td.na{vertical-align:middle;padding-left:12px}
 .stockcell{min-width:150px}.stockcell .pin{display:flex;gap:4px;align-items:center}.stockcell input{width:80px}.stockcell small{display:block}
 .stockcell .ok{color:var(--accent);font-weight:700}.stockcell .falta{color:var(--red);font-weight:700}
@@ -2619,6 +2620,23 @@ function autoNote(d){
   return [d.vianda ? null : d.lunch, d.dinner].map(id => recById(id)).filter(r => r && r.note).map(r => r.note).join(" · ");
 }
 function recipeUseCount(id){ return menuSlots().filter(s => s.rid === id).length; }
+/* dónde está la receta en la semana que se ve: «el sábado a la cena», «hoy al almuerzo y el domingo a la cena» */
+function weekWhereText(id){
+  const from = viewNext ? 0 : todayIdx(), next = [], past = [];
+  state.days.forEach((d, i) => [["lunch", "al almuerzo"], ["dinner", "a la cena"]].forEach(([f, l]) => {
+    if (d[f + "Off"] || (f === "lunch" && d.vianda)) return;
+    const main = d[f] === id;
+    if (!main && d[f + "Salsa"] !== id) return;
+    const day = !viewNext && i === todayIdx() ? "hoy" : "el " + DAYS[i].toLowerCase();
+    (i < from ? past : next).push(day + " " + l + (main && d[f + "Fz"] ? " (del freezer)" : ""));
+  }));
+  const list = a => a.length > 3 ? a.slice(0, 3).join(", ") + " y " + (a.length - 3) + " más" : a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : a[0];
+  const wk = viewNext ? "la semana que viene" : "Semana";
+  if (next.length) return `está en ${wk} ${list(next)}`;
+  if ((state.preps || []).includes(id)) return `está en el meal prep de la semana`;
+  if (past.length) return `estuvo en Semana ${list(past)}`;
+  return "";
+}
 function recipeEvents(id){ return []; }
 
 /* ---------- render ---------- */
@@ -3491,7 +3509,7 @@ function renderModal(){
   }).join("");
   let body;
   if (!modal.edit) {
-    const n = recipeUseCount(d.id), lmx = lastMade()[d.id], f = modal.people / serves(d), mpd = isMP(d), cost = recipeCost(d, modal.people);
+    const n = weekWhereText(d.id), lmx = lastMade()[d.id], f = modal.people / serves(d), mpd = isMP(d), cost = recipeCost(d, modal.people);
     const meta = [d.cat, timeLabel(d), mpd ? "rinde " + mpYield(d) + " por tanda" : "", !isSide(d) && !d.special && d.vianda ? "va en vianda" : ""].filter(Boolean);
     const ingUl = (r, fac) => `<ul class="ingl">${(r.rows || []).filter(x => !/^\d*\s*masas? de tarta/i.test(rowText(x, fac))).map(x => { const [q, nm] = rowParts(x, fac); return `<li><b>${esc(q || "")}</b><span>${esc(q ? nm.replace(/^de /, "") : nm.charAt(0).toUpperCase() + nm.slice(1))}</span></li>`; }).join("") || "<li><span>—</span></li>"}</ul>`;
     const parts = partsX(d, modal.people, modal.side);
@@ -3506,7 +3524,7 @@ function renderModal(){
       d.link ? `<a role="menuitem" href="${esc(d.link)}" target="_blank" rel="noopener">Ver la receta original ↗</a>` : ""].filter(Boolean).join("");
     body = `<div class="rtop"><button class="iconbtn" id="mClose" aria-label="Cerrar">✕</button><span class="sp"></span><button class="btn small" id="mEdit">✏️ Editar</button>${starBtn(recById(d.id) || d)}<div class="rmore"><button class="iconbtn" id="mMore" aria-label="Más opciones de la receta" aria-expanded="${!!modal.more}">⋯</button>${modal.more ? `<div class="menu" role="menu">${menuItems}</div>` : ""}</div></div>
       <div class="rhead"><div class="rmeta">${esc(meta.join(" · "))}</div><h2 class="rtitle">${esc(d.name)}</h2>
-        ${lmx || n ? `<div class="hint">${[lmx ? `La hicieron ${agoText(daysAgo(lmx.date))}` : "", n ? `está en Semana` : ""].filter(Boolean).join(" · ")}</div>` : ""}</div>
+        ${lmx || n ? `<div class="hint">${esc([lmx ? `La hicieron ${agoText(daysAgo(lmx.date))}` : "", n].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase()))}</div>` : ""}</div>
       <div class="racts"><button class="btn primary" id="mCook">👩‍🍳 Cocinar</button><button class="btn" id="mBuy" aria-pressed="${!!modal.buy}">🛒 Lista de compras</button>${recById(d.id) && !isSide(d) && !isMP(d) ? `<button class="btn" id="mWeek" aria-pressed="${!!modal.week}">📅 A la semana</button>` : ""}</div>
       ${modal.week ? toWeekPanel(d) : ""}
       <div class="rppl"><span>Para</span><button class="iconbtn" id="mPm" aria-label="Menos">−</button><b>${mpd ? nfmt(f) : modal.people}</b><button class="iconbtn" id="mPp" aria-label="Más">+</button><span>${mpd ? (f === 1 ? "tanda" : "tandas") : modal.people === 1 ? "persona" : "personas"}</span>${!mpd && modal.people !== serves(d) ? `<span class="hint">· la receta es para ${serves(d)}</span>` : ""}${cost.tot > 0 ? `<span class="hint">· aprox. ${money(cost.tot)}</span>` : ""}</div>
